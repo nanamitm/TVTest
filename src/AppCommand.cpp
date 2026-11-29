@@ -1535,6 +1535,8 @@ bool CAppCommand::SelectSpace(CCommandManager::InvokeParameters &Params)
 		if (pChannelList != nullptr) {
 			for (int i = 0; i < pChannelList->NumChannels(); i++) {
 				if (pChannelList->IsEnabled(i)) {
+					if (!m_App.UICore.ConfirmChannelChange())
+						return true;
 					m_App.Core.SetChannel(Space, i);
 					return true;
 				}
@@ -1553,6 +1555,8 @@ bool CAppCommand::SelectDriver(CCommandManager::InvokeParameters &Params)
 	if (pDriverInfo != nullptr) {
 		if (!m_App.CoreEngine.IsTunerOpen()
 				|| !IsEqualFileName(pDriverInfo->GetFileName(), m_App.CoreEngine.GetDriverFileName())) {
+			if (!m_App.UICore.ConfirmChannelChange())
+				return true;
 			if (m_App.Core.OpenTuner(pDriverInfo->GetFileName())) {
 				m_App.Core.RestoreChannel();
 			}

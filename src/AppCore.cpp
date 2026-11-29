@@ -397,8 +397,10 @@ bool CAppCore::SetChannel(int Space, int Channel, int ServiceID/* = -1*/, bool f
 
 		LibISDB::BonDriverSourceFilter *pSourceFilter =
 			m_App.CoreEngine.GetFilter<LibISDB::BonDriverSourceFilter>();
-		if (pSourceFilter == nullptr)
+		if (pSourceFilter == nullptr) {
+			m_App.ChannelManager.SetCurrentChannel(OldSpace, OldChannel);
 			return false;
+		}
 
 		m_App.CoreEngine.SetServiceSelectInfo(&ServiceSel);
 
@@ -417,11 +419,15 @@ bool CAppCore::SetChannel(int Space, int Channel, int ServiceID/* = -1*/, bool f
 		if (ServiceID <= 0) {
 			if (pChInfo->GetServiceID() > 0)
 				ServiceID = pChInfo->GetServiceID();
-			else
+			else {
+				m_App.ChannelManager.SetCurrentChannel(OldSpace, OldChannel);
 				return false;
+			}
 		}
-		if (!SetServiceByID(ServiceID, fStrictService ? SetServiceFlag::StrictID : SetServiceFlag::None))
+		if (!SetServiceByID(ServiceID, fStrictService ? SetServiceFlag::StrictID : SetServiceFlag::None)) {
+			m_App.ChannelManager.SetCurrentChannel(OldSpace, OldChannel);
 			return false;
+		}
 	}
 
 	return true;
@@ -676,7 +682,8 @@ bool CAppCore::FollowChannelChange(WORD TransportStreamID, WORD ServiceID)
 			pChannelInfo = pChannelList->GetChannelInfo(Channel);
 			Space = m_App.ChannelManager.GetCurrentSpace();
 		}
-	} else {
+	}
+	if (pChannelInfo == nullptr) {
 		for (int i = 0; i < m_App.ChannelManager.NumSpaces(); i++) {
 			pChannelList = m_App.ChannelManager.GetChannelList(i);
 			if (pChannelList != nullptr) {
