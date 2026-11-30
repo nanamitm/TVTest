@@ -1529,18 +1529,7 @@ bool CAppCommand::SelectSpace(CCommandManager::InvokeParameters &Params)
 {
 	const int Space = Params.ID - CM_SPACE_FIRST;
 
-	if (Space != m_App.ChannelManager.GetCurrentSpace()) {
-		const CChannelList *pChannelList = m_App.ChannelManager.GetChannelList(Space);
-
-		if (pChannelList != nullptr) {
-			for (int i = 0; i < pChannelList->NumChannels(); i++) {
-				if (pChannelList->IsEnabled(i)) {
-					m_App.Core.SetChannel(Space, i);
-					return true;
-				}
-			}
-		}
-	}
+	m_App.Core.SelectTuningSpace(Space, true);
 
 	return true;
 }
@@ -1553,6 +1542,8 @@ bool CAppCommand::SelectDriver(CCommandManager::InvokeParameters &Params)
 	if (pDriverInfo != nullptr) {
 		if (!m_App.CoreEngine.IsTunerOpen()
 				|| !IsEqualFileName(pDriverInfo->GetFileName(), m_App.CoreEngine.GetDriverFileName())) {
+			if (!m_App.UICore.ConfirmChannelChange())
+				return true;
 			if (m_App.Core.OpenTuner(pDriverInfo->GetFileName())) {
 				m_App.Core.RestoreChannel();
 			}
