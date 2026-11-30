@@ -1263,9 +1263,11 @@ int CAppMain::Main(HINSTANCE hInstance, LPCTSTR pszCmdLine, int nCmdShow)
 		EpgCaptureManager.SetChannelFilter(Filter);
 
 		// チャンネルの指定はチューニング空間を跨ぐので、現在の空間ではなく
-		// すべてのチャンネルから選ぶ
+		// すべてのチャンネルから選ぶ。分割の指定だけでも、分割する対象が
+		// 現在の空間に変わってしまわないよう同じ一覧を使う。
 		const CChannelList *pChannelList =
-			Filter.RangeList.empty() ? nullptr : ChannelManager.GetAllChannelList();
+			(Filter.RangeList.empty() && (Filter.PartCount <= 1)) ?
+				nullptr : ChannelManager.GetAllChannelList();
 
 		if (fFilterError) {
 			SetExitCode(2);

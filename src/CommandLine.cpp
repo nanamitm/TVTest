@@ -539,12 +539,14 @@ void CCommandLineOptions::Parse(LPCWSTR pszCmdLine)
 					if (Args.Next()) {
 						LPCWSTR p = Args.GetText();
 						int Index = 0, Count = 0;
+						// 桁が増え続けても int が溢れないようにする
+						constexpr int MaxValue = 100000;
 
-						while (*p >= L'0' && *p <= L'9')
+						while (*p >= L'0' && *p <= L'9' && Index <= MaxValue)
 							Index = Index * 10 + (*p++ - L'0');
 						if (*p == L'/') {
 							p++;
-							while (*p >= L'0' && *p <= L'9')
+							while (*p >= L'0' && *p <= L'9' && Count <= MaxValue)
 								Count = Count * 10 + (*p++ - L'0');
 						}
 						if (*p == L'\0' && Index > 0 && Index <= Count) {
