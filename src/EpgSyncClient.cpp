@@ -33,6 +33,7 @@
 #include <set>
 #include <map>
 #include <algorithm>
+#include <limits>
 #include "Common/DebugDef.h"
 
 #pragma comment(lib, "winhttp.lib")
@@ -84,6 +85,26 @@ std::string ToUTF8(LPCTSTR pszText)
 	std::string Result(Length, '\0');
 	::WideCharToMultiByte(
 		CP_UTF8, 0, pszText, SrcLength, Result.data(), Length, nullptr, nullptr);
+
+	return Result;
+}
+
+
+/** ヘッダの値に混ざると要求を壊す文字を取り除く
+
+設定ファイルに改行を含む値が書かれていても、任意のヘッダを
+差し込まれないようにする。
+*/
+String SanitizeHeaderValue(const String &Value)
+{
+	String Result;
+
+	Result.reserve(Value.length());
+	for (const WCHAR c : Value) {
+		if ((c == L'\r') || (c == L'\n') || (c == L'\0'))
+			continue;
+		Result.push_back(c);
+	}
 
 	return Result;
 }
@@ -300,10 +321,100 @@ bool ParseUrl(const String &Url, UrlParts *pParts)
 }
 
 
+/** 同期要求中の WinHTTP ハンドルを別スレッドから中断できるようにする
+
+ハンドルを使う側は CLease を取り、その生存期間中に API を呼ぶ。CLease は
+ロックを保持するため、使用中にハンドルが差し替わったり閉じられて値が
+再利用されたりすることがない。
+
+中断側の Cancel() はロックを取らない。読み込み中の同期呼び出しを止めるには
+その場でハンドルを閉じる必要があるためで、WinHTTP は実行中の同期呼び出しの
+ハンドルを閉じるとその呼び出しを失敗させる。
+*/
+class CCancelableHandle
+{
+public:
+	~CCancelableHandle() { Close(); }
+
+	class CLease
+	{
+	public:
+		explicit CLease(CCancelableHandle &Handle)
+			: m_Lock(Handle.m_Lock)
+			, m_hHandle(
+				Handle.m_fCanceled.load(std::memory_order_acquire) ?
+					nullptr : Handle.m_hHandle.load(std::memory_order_acquire))
+		{
+		}
+
+		CLease(const CLease &) = delete;
+		CLease &operator=(const CLease &) = delete;
+
+		HINTERNET Get() const { return m_hHandle; }
+		explicit operator bool() const { return m_hHandle != nullptr; }
+
+	private:
+		std::lock_guard<std::mutex> m_Lock;
+		HINTERNET m_hHandle;
+	};
+
+	/** ハンドルを預ける。中断済みなら預からずに閉じて false を返す */
+	bool Set(HINTERNET hHandle)
+	{
+		std::lock_guard<std::mutex> Lock(m_Lock);
+
+		CloseLocked();
+
+		if (m_fCanceled.load(std::memory_order_acquire)) {
+			if (hHandle != nullptr)
+				::WinHttpCloseHandle(hHandle);
+			return false;
+		}
+
+		m_hHandle.store(hHandle, std::memory_order_release);
+
+		return true;
+	}
+
+	void Close()
+	{
+		std::lock_guard<std::mutex> Lock(m_Lock);
+		CloseLocked();
+	}
+
+	/** 別スレッドから使用中の呼び出しを中断させる */
+	void Cancel()
+	{
+		m_fCanceled.store(true, std::memory_order_release);
+
+		const HINTERNET hHandle = m_hHandle.exchange(nullptr, std::memory_order_acq_rel);
+		if (hHandle != nullptr)
+			::WinHttpCloseHandle(hHandle);
+	}
+
+	void ResetCancel() { m_fCanceled.store(false, std::memory_order_release); }
+	bool IsCanceled() const { return m_fCanceled.load(std::memory_order_acquire); }
+
+private:
+	void CloseLocked()
+	{
+		const HINTERNET hHandle = m_hHandle.exchange(nullptr, std::memory_order_acq_rel);
+		if (hHandle != nullptr)
+			::WinHttpCloseHandle(hHandle);
+	}
+
+	std::atomic<HINTERNET> m_hHandle{nullptr};
+	std::atomic<bool> m_fCanceled{false};
+	std::mutex m_Lock;
+};
+
+
 /** WinHTTP の薄いラッパ
 
-要求は同期で行う。ストリーム(SSE)の読み込みは、別スレッドから
-CancelStream() でハンドルを閉じることで中断できる。
+要求は同期で行う。要求とストリーム(SSE)の読み込みは、どちらも別スレッドから
+Cancel() でハンドルを閉じることで中断できる。中断できないと、終了時に
+応答待ちのスレッドが残って強制終了され、EPG データベースのロックを
+保持したままになる恐れがある。
 */
 class CHttpClient
 {
@@ -321,6 +432,9 @@ public:
 	bool Open(const UrlParts &Url)
 	{
 		Close();
+
+		m_Request.ResetCancel();
+		m_Stream.ResetCancel();
 
 		m_Url = Url;
 
@@ -344,8 +458,9 @@ public:
 
 	void Close()
 	{
-		CancelStream();
-		EndStream();
+		Cancel();
+		m_Request.Close();
+		m_Stream.Close();
 
 		if (m_hConnect != nullptr) {
 			::WinHttpCloseHandle(m_hConnect);
@@ -363,24 +478,34 @@ public:
 		LPCWSTR pszMethod, const String &Path, const String &Headers,
 		const void *pBody, size_t BodySize, Response *pResponse)
 	{
-		if (m_hConnect == nullptr)
+		if ((m_hConnect == nullptr) || m_Request.IsCanceled())
 			return false;
 
 		const HINTERNET hRequest = OpenRequest(pszMethod, Path);
 		if (hRequest == nullptr)
 			return false;
 
+		// 中断された場合、ハンドルは Set() が閉じる
+		if (!m_Request.Set(hRequest))
+			return false;
+
 		bool fOK = false;
 
-		if (SendRequest(hRequest, Headers, pBody, BodySize)
-				&& ::WinHttpReceiveResponse(hRequest, nullptr)) {
-			pResponse->StatusCode = QueryStatusCode(hRequest);
-			pResponse->ETag = QueryHeader(hRequest, L"ETag");
-			pResponse->Version = StringToUInt64Safe(QueryHeader(hRequest, L"X-EPG-Version"));
-			fOK = ReadAllData(hRequest, &pResponse->Body);
+		{
+			CCancelableHandle::CLease Lease(m_Request);
+
+			if (Lease
+					&& SendRequest(Lease.Get(), Headers, pBody, BodySize)
+					&& ::WinHttpReceiveResponse(Lease.Get(), nullptr)) {
+				pResponse->StatusCode = QueryStatusCode(Lease.Get());
+				pResponse->ETag = QueryHeader(Lease.Get(), L"ETag");
+				pResponse->Version =
+					StringToUInt64Safe(QueryHeader(Lease.Get(), L"X-EPG-Version"));
+				fOK = ReadAllData(Lease.Get(), &pResponse->Body);
+			}
 		}
 
-		::WinHttpCloseHandle(hRequest);
+		m_Request.Close();
 
 		return fOK;
 	}
@@ -388,7 +513,7 @@ public:
 	/** ストリームの読み込みを開始する */
 	bool BeginStream(const String &Path, const String &Headers)
 	{
-		if (m_hConnect == nullptr)
+		if ((m_hConnect == nullptr) || m_Stream.IsCanceled())
 			return false;
 
 		EndStream();
@@ -400,31 +525,37 @@ public:
 		// キープアライブの間隔より長く待てるようにする
 		::WinHttpSetTimeouts(hRequest, HTTP_TIMEOUT, HTTP_TIMEOUT, HTTP_TIMEOUT, STREAM_TIMEOUT);
 
-		if (!SendRequest(hRequest, Headers, nullptr, 0)
-				|| !::WinHttpReceiveResponse(hRequest, nullptr)
-				|| (QueryStatusCode(hRequest) != 200)) {
-			::WinHttpCloseHandle(hRequest);
+		// 応答を待つ間も中断できるよう、先に預けてから使う
+		if (!m_Stream.Set(hRequest))
 			return false;
+
+		bool fOK;
+
+		{
+			CCancelableHandle::CLease Lease(m_Stream);
+
+			fOK = static_cast<bool>(Lease)
+				&& SendRequest(Lease.Get(), Headers, nullptr, 0)
+				&& (::WinHttpReceiveResponse(Lease.Get(), nullptr) != FALSE)
+				&& (QueryStatusCode(Lease.Get()) == 200);
 		}
 
-		std::lock_guard<std::mutex> Lock(m_StreamLock);
-		m_hStream = hRequest;
-		m_fStreamCanceled = false;
+		if (!fOK) {
+			EndStream();
+			return false;
+		}
 
 		return true;
 	}
 
 	bool ReadStream(void *pBuffer, DWORD Size, DWORD *pRead)
 	{
-		HINTERNET hStream;
-		{
-			std::lock_guard<std::mutex> Lock(m_StreamLock);
-			if (m_fStreamCanceled)
-				return false;
-			hStream = m_hStream;
-		}
+		// API 呼び出しの間ずっとハンドルを借りておく。
+		// 借りずに値だけ写すと、閉じられた後に再利用された別のハンドルを
+		// 読んでしまう余地が残る。
+		CCancelableHandle::CLease Lease(m_Stream);
 
-		if (hStream == nullptr)
+		if (!Lease)
 			return false;
 
 		*pRead = 0;
@@ -433,38 +564,25 @@ public:
 		// SSE のように少しずつ届く応答では、到着済みのサイズを取ってからその分だけ読む。
 		DWORD Available = 0;
 
-		if (!::WinHttpQueryDataAvailable(hStream, &Available))
+		if (!::WinHttpQueryDataAvailable(Lease.Get(), &Available))
 			return false;
 		if (Available == 0)
 			return false;	// 応答が終了した
 
-		return ::WinHttpReadData(hStream, pBuffer, std::min(Available, Size), pRead)
+		return ::WinHttpReadData(Lease.Get(), pBuffer, std::min(Available, Size), pRead)
 			&& (*pRead > 0);
 	}
 
-	void EndStream()
-	{
-		HINTERNET hStream = nullptr;
-		{
-			std::lock_guard<std::mutex> Lock(m_StreamLock);
-			std::swap(hStream, m_hStream);
-		}
-		if (hStream != nullptr)
-			::WinHttpCloseHandle(hStream);
-	}
+	void EndStream() { m_Stream.Close(); }
 
 	/** 別スレッドからストリームの読み込みを中断させる */
-	void CancelStream()
+	void CancelStream() { m_Stream.Cancel(); }
+
+	/** 別スレッドから、実行中の要求とストリームの両方を中断させる */
+	void Cancel()
 	{
-		std::lock_guard<std::mutex> Lock(m_StreamLock);
-
-		m_fStreamCanceled = true;
-
-		if (m_hStream != nullptr) {
-			// 読み込み中の WinHttpReadData を失敗させる
-			::WinHttpCloseHandle(m_hStream);
-			m_hStream = nullptr;
-		}
+		m_Request.Cancel();
+		m_Stream.Cancel();
 	}
 
 private:
@@ -570,7 +688,10 @@ private:
 		for (const WCHAR c : Str) {
 			if ((c < L'0') || (c > L'9'))
 				break;
-			Value = Value * 10 + (c - L'0');
+			const unsigned long long Digit = c - L'0';
+			if (Value > (std::numeric_limits<unsigned long long>::max() - Digit) / 10)
+				return 0;	// 解釈できない値として扱う
+			Value = Value * 10 + Digit;
 		}
 
 		return Value;
@@ -579,9 +700,8 @@ private:
 	UrlParts m_Url;
 	HINTERNET m_hSession = nullptr;
 	HINTERNET m_hConnect = nullptr;
-	HINTERNET m_hStream = nullptr;
-	bool m_fStreamCanceled = false;
-	mutable std::mutex m_StreamLock;
+	CCancelableHandle m_Request;
+	CCancelableHandle m_Stream;
 };
 
 
@@ -639,7 +759,10 @@ bool ParseUInt64(const String &Str, unsigned long long *pValue)
 	for (const WCHAR c : Str) {
 		if ((c < L'0') || (c > L'9'))
 			return false;
-		Value = Value * 10 + (c - L'0');
+		const unsigned long long Digit = c - L'0';
+		if (Value > (std::numeric_limits<unsigned long long>::max() - Digit) / 10)
+			return false;
+		Value = Value * 10 + Digit;
 	}
 
 	*pValue = Value;
@@ -731,8 +854,11 @@ public:
 		if (m_hStopEvent != nullptr)
 			::SetEvent(m_hStopEvent);
 
-		// 読み込み中のスレッドを起こす
-		m_ReceiveClient.CancelStream();
+		// 応答待ちのスレッドを起こす。
+		// 中断できないと WaitThread() が諦めてスレッドを強制終了し、
+		// EPG データベースのロックを保持したままになる恐れがある。
+		m_SendClient.Cancel();
+		m_ReceiveClient.Cancel();
 
 		if (m_pEPGDatabase != nullptr)
 			m_pEPGDatabase->RemoveEventListener(this);
@@ -1225,8 +1351,13 @@ private:
 				if (!Line.empty() && (Line.back() == '\r'))
 					Line.pop_back();
 
-				if (Line.compare(0, 6, "data: ") == 0)
-					OnEventLine(FromUTF8(Line.data() + 6, Line.length() - 6));
+				// "data:" の後の空白は 1 つだけ省略できる(SSE の仕様)
+				if (Line.compare(0, 5, "data:") == 0) {
+					size_t Data = 5;
+					if ((Data < Line.length()) && (Line[Data] == ' '))
+						Data++;
+					OnEventLine(FromUTF8(Line.data() + Data, Line.length() - Data));
+				}
 			}
 
 			if (Buffer.length() > 64 * 1024) {
@@ -1502,12 +1633,15 @@ private:
 
 		String Header;
 
-		if (!m_Settings.Token.empty()) {
-			StringFormat(&Header, TEXT("X-EPG-Token: {}\r\n"), m_Settings.Token);
+		const String Token = SanitizeHeaderValue(m_Settings.Token);
+		const String Name = SanitizeHeaderValue(m_Settings.Name);
+
+		if (!Token.empty()) {
+			StringFormat(&Header, TEXT("X-EPG-Token: {}\r\n"), Token);
 			m_CommonHeaders += Header;
 		}
-		if (!m_Settings.Name.empty()) {
-			StringFormat(&Header, TEXT("X-EPG-Source: {}\r\n"), m_Settings.Name);
+		if (!Name.empty()) {
+			StringFormat(&Header, TEXT("X-EPG-Source: {}\r\n"), Name);
 			m_CommonHeaders += Header;
 		}
 	}
