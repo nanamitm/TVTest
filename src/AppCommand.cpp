@@ -867,8 +867,14 @@ bool CAppCommand::CaptureCopySave(CCommandManager::InvokeParameters &Params)
 		rc, Width, Height);
 	Image.reset();
 	::SetCursor(hcurOld);
-	if (pImage == nullptr)
+	if (pImage == nullptr) {
+		// TVTest_Image.dll が古い場合など、画像を作れないまま何も
+		// 起きないと原因が分からないので記録しておく
+		m_App.AddLog(
+			CLogItem::LogType::Error,
+			TEXT("キャプチャ画像を作成できません。({} x {})"), Width, Height);
 		return true;
+	}
 
 	if (m_App.CaptureOptions.GetWriteComment()) {
 		String Comment;
