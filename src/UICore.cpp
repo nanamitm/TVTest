@@ -671,6 +671,11 @@ int CUICore::FormatCurrentAudioText(LPTSTR pszText, int MaxLength) const
 			StringCopy(szFormat, TEXT("[5.1]"));
 			break;
 
+		case 24:
+			// 22.2ch (チャンネルコンフィギュレーション 13) は 24ch として扱われる
+			StringCopy(szFormat, TEXT("[22.2]"));
+			break;
+
 		default:
 			StringFormat(szFormat, TEXT("[{}ch]"), NumChannels);
 			break;
@@ -732,6 +737,11 @@ int CUICore::FormatCurrentAudioText(LPTSTR pszText, int MaxLength) const
 
 		case 6:
 			Formatter.Append(TEXT("5.1ch"));
+			break;
+
+		case 24:
+			// 22.2ch (チャンネルコンフィギュレーション 13) は 24ch として扱われる
+			Formatter.Append(TEXT("22.2ch"));
 			break;
 
 		default:
