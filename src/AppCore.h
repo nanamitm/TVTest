@@ -96,6 +96,7 @@ namespace TVTest
 		const CChannelInfo *GetCurrentChannelInfo() const;
 		bool SetChannel(int Space, int Channel, int ServiceID = -1, bool fStrictService = false);
 		bool SetChannelByIndex(int Space, int Channel, int ServiceID = -1);
+		bool SelectTuningSpace(int Space, bool fConfirmChannelChange);
 		bool SelectChannel(
 			LPCTSTR pszTunerName, const CChannelInfo &ChannelInfo,
 			SelectChannelFlag Flags = SelectChannelFlag::None);

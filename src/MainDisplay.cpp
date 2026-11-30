@@ -225,7 +225,9 @@ void CMainDisplay::CChannelDisplayEventHandler::OnTunerSelect(
 
 		if (m_App.Core.OpenTuner(pszDriverFileName)) {
 			if (TuningSpace != SPACE_NOTSPECIFIED) {
-				m_App.UICore.DoCommand(CM_SPACE_FIRST + TuningSpace);
+				// ここに来る前に確認済みなので、確認を繰り返さない
+				if (TuningSpace >= 0)
+					m_App.Core.SelectTuningSpace(TuningSpace, false);
 				if (TuningSpace == SPACE_ALL
 						|| TuningSpace == m_App.RestoreChannelInfo.Space)
 					m_App.Core.RestoreChannel();

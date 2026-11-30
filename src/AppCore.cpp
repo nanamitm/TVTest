@@ -452,6 +452,28 @@ bool CAppCore::SetChannelByIndex(int Space, int Channel, int ServiceID)
 }
 
 
+// チューニング空間を変更する
+bool CAppCore::SelectTuningSpace(int Space, bool fConfirmChannelChange)
+{
+	if (Space == m_App.ChannelManager.GetCurrentSpace())
+		return true;
+
+	const CChannelList *pChannelList = m_App.ChannelManager.GetChannelList(Space);
+	if (pChannelList == nullptr)
+		return false;
+
+	for (int i = 0; i < pChannelList->NumChannels(); i++) {
+		if (pChannelList->IsEnabled(i)) {
+			if (fConfirmChannelChange && !m_App.UICore.ConfirmChannelChange())
+				return false;
+			return SetChannel(Space, i);
+		}
+	}
+
+	return false;
+}
+
+
 bool CAppCore::SelectChannel(LPCTSTR pszTunerName, const CChannelInfo &ChannelInfo, SelectChannelFlag Flags)
 {
 	const bool fEnabledOnly = !(Flags & SelectChannelFlag::AllowDisabled);

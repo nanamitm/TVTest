@@ -1529,20 +1529,7 @@ bool CAppCommand::SelectSpace(CCommandManager::InvokeParameters &Params)
 {
 	const int Space = Params.ID - CM_SPACE_FIRST;
 
-	if (Space != m_App.ChannelManager.GetCurrentSpace()) {
-		const CChannelList *pChannelList = m_App.ChannelManager.GetChannelList(Space);
-
-		if (pChannelList != nullptr) {
-			for (int i = 0; i < pChannelList->NumChannels(); i++) {
-				if (pChannelList->IsEnabled(i)) {
-					if (!m_App.UICore.ConfirmChannelChange())
-						return true;
-					m_App.Core.SetChannel(Space, i);
-					return true;
-				}
-			}
-		}
-	}
+	m_App.Core.SelectTuningSpace(Space, true);
 
 	return true;
 }
