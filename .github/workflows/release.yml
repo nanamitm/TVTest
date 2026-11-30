@@ -80,6 +80,17 @@ jobs:
           -p:Platform=${{ matrix.arch }}
           -m -v:minimal -nologo
 
+      # LibISDB のユニットテスト。数百ミリ秒で終わるので毎回走らせる
+      - name: Build tests
+        run: >-
+          msbuild src\LibISDB\Projects\libisdbtest.vcxproj
+          -p:Configuration=${{ env.TVTEST_CONFIG }}
+          -p:Platform=${{ matrix.arch }}
+          -m -v:minimal -nologo
+
+      - name: Run tests
+        run: src\LibISDB\Projects\${{ matrix.arch }}\${{ env.TVTEST_CONFIG }}\libisdbtest.exe
+
       - name: Build TVTest
         run: >-
           msbuild src\TVTest.sln
