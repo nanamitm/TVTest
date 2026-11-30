@@ -7002,7 +7002,13 @@ bool CMainWindow::CCursorTracker::OnCursorMove(int x, int y)
 // 番組表の取得中であることを、録画中と同じようにタスクバーと通知領域に出す
 void CMainWindow::SetEpgCaptureIndicator(bool fCapturing)
 {
-	m_App.TaskbarManager.SetEpgCaptureStatus(fCapturing);
+	// タスクバーのアイコンは録画と共用なので、通知領域のアイコンと同じく
+	// 録画を優先する。取得の開始と終了で録画の表示を消さない。
+	if (m_App.RecordManager.IsRecording())
+		m_App.TaskbarManager.SetRecordingStatus(true);
+	else
+		m_App.TaskbarManager.SetEpgCaptureStatus(fCapturing);
+
 	m_App.TaskTrayManager.SetStatus(
 		fCapturing ?
 			CTaskTrayManager::StatusFlag::EpgCapture :
@@ -7012,8 +7018,10 @@ void CMainWindow::SetEpgCaptureIndicator(bool fCapturing)
 	if (fCapturing) {
 		UpdateEpgCaptureIndicator();
 	} else {
+		// 進捗は番組表の取得でしか使っていないので、そのまま終わらせる
 		m_App.UICore.EndProgress();
-		m_App.TaskTrayManager.SetTipText(nullptr);
+		// 通知領域の説明は通常はタイトルと同じ内容なので、消すのではなく戻す
+		m_pCore->UpdateTitle();
 	}
 }
 
@@ -7028,6 +7036,10 @@ void CMainWindow::UpdateEpgCaptureIndicator()
 		return;
 
 	m_App.UICore.SetProgress(Channel + 1, NumChannels);
+
+	// 録画中は通知領域の説明も録画側のまま残す
+	if (m_App.RecordManager.IsRecording())
+		return;
 
 	String Text;
 	StringFormat(&Text, TEXT("{} - 番組表の取得中 ({}/{})"), APP_NAME, Channel + 1, NumChannels);
