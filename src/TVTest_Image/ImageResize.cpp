@@ -21,6 +21,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include <memory>
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <cstdint>
@@ -44,6 +45,18 @@ constexpr BYTE Clamp8(int v)
 }
 
 
+/** 32bit の出力で 4 バイト目を不透明にする
+
+各補間は RGB の 3 バイトしか書かないため、ここで埋めないと未初期化のまま
+残る。
+*/
+inline void FillAlpha(BYTE *q, int DstPlanes)
+{
+	if (DstPlanes == 4)
+		q[3] = 0xFF;
+}
+
+
 // 最近傍法
 bool NearestNeighbor(
 	const BYTE *pSrcBits, int SrcWidth, int SrcHeight, std::size_t SrcStride, int SrcBitsPerPixel,
@@ -63,6 +76,7 @@ bool NearestNeighbor(
 			q[0] = p1[0];
 			q[1] = p1[1];
 			q[2] = p1[2];
+			FillAlpha(q, DstPlanes);
 			q += DstPlanes;
 		}
 	}
@@ -121,6 +135,7 @@ bool Bilinear(
 			q[0] = static_cast<BYTE>((b + 0x8000) >> 16);
 			q[1] = static_cast<BYTE>((g + 0x8000) >> 16);
 			q[2] = static_cast<BYTE>((r + 0x8000) >> 16);
+			FillAlpha(q, DstPlanes);
 			q += DstPlanes;
 		}
 	}
@@ -145,7 +160,12 @@ bool Averaging(
 
 	for (int y = 0; y < DstHeight; y++) {
 		const int by = static_cast<int>(((static_cast<long long>(y) * SrcHeight) << 8) / DstHeight);
-		const int ey = static_cast<int>(((static_cast<long long>(y + 1) * SrcHeight) << 8) / DstHeight);
+		int ey = static_cast<int>(((static_cast<long long>(y + 1) * SrcHeight) << 8) / DstHeight);
+		// 拡大率が 256 倍を超えると by と ey が同じ値になる。幅 0 の区間は
+		// どの行も重み 0 になり、Divisor が 0 のまま除算に入ってしまうため、
+		// 最小の幅を与えて by の行だけを見るようにする。
+		if (ey <= by)
+			ey = by + 1;
 		const int by1 = by >> 8;
 		const int ey1 = (ey + 255) >> 8;
 		int ex = 0;
@@ -154,8 +174,12 @@ bool Averaging(
 		for (int x = 0; x < DstWidth; x++) {
 			const int bx = ex;
 			ex = XScaleTable[x];
+			// 行と同じ理由で、幅 0 の区間には最小の幅を与える。
+			// 補正した値を ex に戻すと次の列の開始位置がずれていくので、
+			// 重みの計算にだけ使う。
+			const int ex2 = (ex <= bx) ? bx + 1 : ex;
 			const int bx1 = bx >> 8;
-			const int ex1 = (ex + 255) >> 8;
+			const int ex1 = (ex2 + 255) >> 8;
 			// Large reductions can accumulate more than 32 bits of weighted pixels.
 			std::uint64_t r = 0, g = 0, b = 0;
 			std::uint64_t Divisor = 0;
@@ -174,7 +198,7 @@ bool Averaging(
 					if (x1 == bx1)
 						XWeight -= bx & 0xFF;
 					if (x1 == ex1 - 1)
-						XWeight = (XWeight * (((ex - 1) & 0xFF) + 1)) >> 8;
+						XWeight = (XWeight * (((ex2 - 1) & 0xFF) + 1)) >> 8;
 					const auto Weight = static_cast<std::uint64_t>(XWeight) * YWeight;
 					if (Weight > 0) {
 						b += p[0] * Weight;
@@ -191,6 +215,7 @@ bool Averaging(
 			q[0] = static_cast<BYTE>((b + (Divisor >> 1)) / Divisor);
 			q[1] = static_cast<BYTE>((g + (Divisor >> 1)) / Divisor);
 			q[2] = static_cast<BYTE>((r + (Divisor >> 1)) / Divisor);
+			FillAlpha(q, DstPlanes);
 			q += DstPlanes;
 		}
 	}
@@ -291,6 +316,7 @@ bool GenericResample(
 			q[0] = Clamp8(static_cast<int>(b + 0.5));
 			q[1] = Clamp8(static_cast<int>(g + 0.5));
 			q[2] = Clamp8(static_cast<int>(r + 0.5));
+			FillAlpha(q, DstPlanes);
 			p += 3;
 			q += DstPlanes;
 		}
@@ -363,7 +389,9 @@ HGLOBAL ResizeImage(
 
 	const std::size_t DstRowBytes = DIB_ROW_BYTES(Width, BitsPerPixel);
 
-	HGLOBAL hGlobal = ::GlobalAlloc(GMEM_MOVEABLE, sizeof(BITMAPINFOHEADER) + DstRowBytes * Height);
+	// 行末のパディングを未初期化のまま残さない
+	HGLOBAL hGlobal = ::GlobalAlloc(
+		GMEM_MOVEABLE | GMEM_ZEROINIT, sizeof(BITMAPINFOHEADER) + DstRowBytes * Height);
 	if (hGlobal == nullptr)
 		return nullptr;
 	BITMAPINFOHEADER *pbmihDst = static_cast<BITMAPINFOHEADER*>(::GlobalLock(hGlobal));

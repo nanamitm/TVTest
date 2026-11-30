@@ -72,6 +72,15 @@ int main()
 				|| !CheckResize(3, 2, 7, 5, 24, 24, false, {17, 128, 255}, Method))
 			return 1;
 	}
-	std::puts("PASS: 10 resize cases (8K averaging and 24/32-bit Lanczos/Bicubic)");
+	// Upscales beyond 256x, where Averaging used to divide by zero.
+	for (auto Method : {ResizeInterpolation::NearestNeighbor, ResizeInterpolation::Bilinear,
+			ResizeInterpolation::Averaging, ResizeInterpolation::Lanczos2,
+			ResizeInterpolation::Lanczos3, ResizeInterpolation::Bicubic}) {
+		if (!CheckResize(1, 1, 300, 300, 24, 24, true, {200, 200, 200}, Method)
+				|| !CheckResize(2, 2, 600, 600, 32, 32, false, {9, 64, 211}, Method)
+				|| !CheckResize(1, 1, 257, 257, 24, 32, true, {1, 2, 3}, Method))
+			return 1;
+	}
+	std::puts("PASS: 28 resize cases (8K averaging, 24/32-bit Lanczos/Bicubic, >256x upscale)");
 	return 0;
 }
