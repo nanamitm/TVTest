@@ -175,6 +175,9 @@ constexpr float LFE_GAIN = 0.70794578f;
 /** リングバッファに貯める長さ (大きくすると音切れに強いが遅延が増える) */
 constexpr size_t QUEUE_DURATION_MSEC = 200;
 
+/** ストリームを作り直せなかった場合に次の試行まで空ける間隔 */
+constexpr DWORD RECREATE_RETRY_MSEC = 1000;
+
 /** 空間オーディオのサンプリング周波数 (Windows の空間オーディオは 48kHz 固定) */
 constexpr DWORD SAMPLES_PER_SEC = 48000;
 
@@ -241,6 +244,43 @@ bool CSpatialAudioRenderer::Initialize()
 {
 	Finalize();
 
+	m_hBufferEvent = ::CreateEvent(nullptr, FALSE, FALSE, nullptr);
+	m_hInitCompleteEvent = ::CreateEvent(nullptr, TRUE, FALSE, nullptr);
+	if ((m_hBufferEvent == nullptr) || (m_hInitCompleteEvent == nullptr)) {
+		Finalize();
+		return false;
+	}
+
+	m_QueueCapacity = SAMPLES_PER_SEC * QUEUE_DURATION_MSEC / 1000;
+	m_Queue.assign(m_QueueCapacity * MAX_CHANNELS, 0);
+	m_QueueRead = 0;
+	m_QueueFrames = 0;
+	m_ObjectsActivated = false;
+	m_Stop = false;
+	m_InitResult = false;
+
+	// ストリームの生成はレンダースレッドで行う。アプリケーションの主
+	// スレッドは STA なので、そこで生成したインターフェイスをマーシャリング
+	// せずに別スレッドから呼ぶことはできない。
+	m_RenderThread = std::thread(&CSpatialAudioRenderer::RenderThreadProc, this);
+
+	// 空間オーディオが使えない場合は呼び出し元が通常の音声デバイスへ
+	// 切り替えるため、生成の結果が出るまで待つ。レンダースレッドは
+	// 成否にかかわらず必ずこのイベントを通知する。
+	::WaitForSingleObject(m_hInitCompleteEvent, INFINITE);
+
+	if (!m_InitResult) {
+		Finalize();
+		return false;
+	}
+
+	return true;
+}
+
+
+/** 空間オーディオのストリームを生成する (レンダースレッドから呼ぶ) */
+bool CSpatialAudioRenderer::CreateStream()
+{
 	Microsoft::WRL::ComPtr<IMMDeviceEnumerator> Enumerator;
 	if (FAILED(::CoCreateInstance(
 				__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER,
@@ -284,10 +324,6 @@ bool CSpatialAudioRenderer::Initialize()
 		return false;
 	}
 
-	m_hBufferEvent = ::CreateEvent(nullptr, FALSE, FALSE, nullptr);
-	if (m_hBufferEvent == nullptr)
-		return false;
-
 	SpatialAudioObjectRenderStreamActivationParams Params = {};
 	Params.ObjectFormat = reinterpret_cast<WAVEFORMATEX *>(FormatBuffer.data());
 	Params.StaticObjectTypeMask = StaticMask;
@@ -311,23 +347,16 @@ bool CSpatialAudioRenderer::Initialize()
 	::PropVariantClear(&Activation);
 
 	if (FAILED(hr) || !m_Stream) {
-		Finalize();
+		m_Stream.Reset();
 		return false;
 	}
 
 	if (FAILED(m_Stream->Start())) {
-		Finalize();
+		m_Stream.Reset();
 		return false;
 	}
 
-	m_QueueCapacity = SAMPLES_PER_SEC * QUEUE_DURATION_MSEC / 1000;
-	m_Queue.assign(m_QueueCapacity * MAX_CHANNELS, 0);
-	m_QueueRead = 0;
-	m_QueueFrames = 0;
 	m_ObjectsActivated = false;
-	m_Stop = false;
-
-	m_RenderThread = std::thread(&CSpatialAudioRenderer::RenderThreadProc, this);
 
 	return true;
 }
@@ -341,18 +370,17 @@ void CSpatialAudioRenderer::Finalize()
 	if (m_RenderThread.joinable())
 		m_RenderThread.join();
 
-	if (m_Stream)
-		m_Stream->Stop();
-	for (auto &Object : m_StaticObjects)
-		Object.Reset();
-	for (auto &Object : m_DynamicObjects)
-		Object.Reset();
-	m_Stream.Reset();
-	m_ObjectsActivated = false;
+	// ストリームは生成したアパートメントで解放する必要があるため、
+	// レンダースレッドが終了時に破棄している。
+	m_StreamActive.store(false, std::memory_order_release);
 
 	if (m_hBufferEvent != nullptr) {
 		::CloseHandle(m_hBufferEvent);
 		m_hBufferEvent = nullptr;
+	}
+	if (m_hInitCompleteEvent != nullptr) {
+		::CloseHandle(m_hInitCompleteEvent);
+		m_hInitCompleteEvent = nullptr;
 	}
 
 	ClearQueue();
@@ -432,24 +460,42 @@ bool CSpatialAudioRenderer::ActivateObjects()
 }
 
 
-bool CSpatialAudioRenderer::ResetStream()
+/** ストリームと各オブジェクトを破棄する (レンダースレッドから呼ぶ) */
+void CSpatialAudioRenderer::DestroyStream()
 {
-	if (!m_Stream)
-		return false;
-
-	TRACE(TEXT("CSpatialAudioRenderer::ResetStream()\n"));
-
-	const HRESULT hr = m_Stream->Reset();
+	if (m_Stream)
+		m_Stream->Stop();
 
 	for (auto &Object : m_StaticObjects)
 		Object.Reset();
 	for (auto &Object : m_DynamicObjects)
 		Object.Reset();
+	m_Stream.Reset();
 	m_ObjectsActivated = false;
+}
 
+
+/** ストリームを作り直す (レンダースレッドから呼ぶ)
+
+ISpatialAudioClient は生成したときの音声エンドポイントに固定されるため、
+既定のデバイスが変わった場合は ISpatialAudioObjectRenderStream::Reset()
+では移れない。デバイスの取得からやり直す。
+*/
+bool CSpatialAudioRenderer::RecreateStream()
+{
+	TRACE(TEXT("CSpatialAudioRenderer::RecreateStream()\n"));
+
+	m_StreamActive.store(false, std::memory_order_release);
+
+	DestroyStream();
 	ClearQueue();
 
-	return SUCCEEDED(hr);
+	if (!CreateStream())
+		return false;
+
+	m_StreamActive.store(true, std::memory_order_release);
+
+	return true;
 }
 
 
@@ -642,19 +688,36 @@ bool CSpatialAudioRenderer::WriteBuffer(ISpatialAudioObject *pObject, size_t Fra
 }
 
 
+/** ストリームを作り直せない間、次の試行まで待つ
+
+Finalize() が m_hBufferEvent を通知するので、終了を待たせることはない。
+*/
+void CSpatialAudioRenderer::WaitForRetry()
+{
+	::WaitForSingleObject(m_hBufferEvent, RECREATE_RETRY_MSEC);
+}
+
+
 void CSpatialAudioRenderer::RenderThreadProc()
 {
-	::CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+	const HRESULT hrCoInit = ::CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+
+	// ストリームはこのスレッドのアパートメントで生成する
+	const bool InitOK = SUCCEEDED(hrCoInit) && CreateStream();
+	m_StreamActive.store(InitOK, std::memory_order_release);
+	m_InitResult.store(InitOK, std::memory_order_release);
+	::SetEvent(m_hInitCompleteEvent);
 
 	unsigned int TimeoutCount = 0;
 	unsigned int WriteErrorCount = 0;
 
-	while (!m_Stop) {
+	while (InitOK && !m_Stop) {
 		if (::WaitForSingleObject(m_hBufferEvent, 100) != WAIT_OBJECT_0) {
 			// バッファ完了イベントが来ない状態が続く場合は、デバイスが
 			// 切り替わった等と考えてストリームを作り直す
 			if (++TimeoutCount >= 10) {
-				ResetStream();
+				if (!RecreateStream())
+					WaitForRetry();
 				TimeoutCount = 0;
 			}
 			continue;
@@ -664,7 +727,8 @@ void CSpatialAudioRenderer::RenderThreadProc()
 		UINT32 AvailableObjects = 0;
 		UINT32 Frames = 0;
 		if (FAILED(m_Stream->BeginUpdatingAudioObjects(&AvailableObjects, &Frames))) {
-			ResetStream();
+			if (!RecreateStream())
+				WaitForRetry();
 			continue;
 		}
 
@@ -674,7 +738,8 @@ void CSpatialAudioRenderer::RenderThreadProc()
 		if (!m_ObjectsActivated) {
 			if ((AvailableObjects < DYNAMIC_OBJECT_COUNT) || !ActivateObjects()) {
 				m_Stream->EndUpdatingAudioObjects();
-				ResetStream();
+				if (!RecreateStream())
+					WaitForRetry();
 				continue;
 			}
 		}
@@ -709,12 +774,17 @@ void CSpatialAudioRenderer::RenderThreadProc()
 		} else if (++WriteErrorCount >= 3) {
 			// 一時的な書き込み失敗でリセットするとクリック音が出るため、
 			// 連続して失敗した場合だけ作り直す
-			ResetStream();
+			if (!RecreateStream())
+				WaitForRetry();
 			WriteErrorCount = 0;
 		}
 	}
 
-	::CoUninitialize();
+	DestroyStream();
+	m_StreamActive.store(false, std::memory_order_release);
+
+	if (SUCCEEDED(hrCoInit))
+		::CoUninitialize();
 }
 
 

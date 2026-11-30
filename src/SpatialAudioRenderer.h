@@ -51,6 +51,9 @@ namespace TVTest
 	 22.2ch (24ch) は、スピーカー位置が決まっている 12 ch を静的
 	 オブジェクト (BED) へ、残りを位置付きの動的オブジェクトへ割り当てる。
 	 2ch / 5.1ch の音声が来た場合は対応する BED へ流す。
+
+	 空間オーディオのインターフェイスは、生成したアパートメントから呼ぶ
+	 必要があるため、レンダースレッド (MTA) 内で生成・破棄する。
 	*/
 	class CSpatialAudioRenderer
 		: public LibISDB::DirectShow::AudioDecoderFilter::SampleCallback
@@ -64,7 +67,7 @@ namespace TVTest
 
 		bool Initialize();
 		void Finalize();
-		bool IsInitialized() const noexcept { return m_Stream != nullptr; }
+		bool IsInitialized() const noexcept { return m_StreamActive.load(std::memory_order_acquire); }
 
 	// AudioDecoderFilter::SampleCallback
 		void OnSamples(short *pData, size_t Length, int Channels) override;
@@ -82,7 +85,10 @@ namespace TVTest
 
 		bool SelectObjectFormat(ISpatialAudioClient *pClient, std::vector<BYTE> *pFormat);
 		bool ActivateObjects();
-		bool ResetStream();
+		bool CreateStream();
+		void DestroyStream();
+		bool RecreateStream();
+		void WaitForRetry();
 		bool ExpandSamples(const short *pData, size_t Frames, int Channels);
 		void PushFrames(const short *pSrc, size_t Frames);
 		size_t PopFrames(short *pDst, size_t Frames);
@@ -96,8 +102,12 @@ namespace TVTest
 		Microsoft::WRL::ComPtr<ISpatialAudioObject> m_StaticObjects[STATIC_OBJECT_COUNT];
 		Microsoft::WRL::ComPtr<ISpatialAudioObject> m_DynamicObjects[DYNAMIC_OBJECT_COUNT];
 		HANDLE m_hBufferEvent = nullptr;
+		/** レンダースレッドがストリームを生成し終えたことを知らせる */
+		HANDLE m_hInitCompleteEvent = nullptr;
 		std::thread m_RenderThread;
 		std::atomic<bool> m_Stop{false};
+		std::atomic<bool> m_InitResult{false};
+		std::atomic<bool> m_StreamActive{false};
 		std::atomic<float> m_Volume{1.0f};
 		bool m_ObjectsActivated = false;
 		bool m_FloatFormat = false;

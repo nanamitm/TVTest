@@ -667,6 +667,7 @@ INT_PTR CAudioOptions::CLatmDownmixOptionsDialog::DlgProc(
 			static const LPCTSTR ChannelsTextList[] = {
 				TEXT("ダウンミックスしない (24ch PCM)"), TEXT("7.1ch"), TEXT("5.1ch"), TEXT("2ch (ステレオ)")
 			};
+			static_assert(lengthof(ChannelsTextList) == lengthof(ChannelsList));
 			int Sel = static_cast<int>(lengthof(ChannelsList)) - 1;
 			for (size_t i = 0; i < lengthof(ChannelsTextList); i++) {
 				DlgComboBox_AddString(hDlg, IDC_LATMDOWNMIX_CHANNELS, ChannelsTextList[i]);
