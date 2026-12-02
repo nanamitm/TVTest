@@ -272,8 +272,8 @@ INT_PTR CInitialSettings::DlgProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lP
 					const int Length = ::lstrlen(e.pszDecoder);
 					if (VideoRenderer == e.Renderer
 							&& (::StrCmpNI(Mpeg2DecoderName.c_str(), e.pszDecoder, Length) == 0
-								|| ::StrCmpNI(H264DecoderName.c_str(), e.pszDecoder, Length) == 0)
-							|| ::StrCmpNI(H265DecoderName.c_str(), e.pszDecoder, Length) == 0) {
+								|| ::StrCmpNI(H264DecoderName.c_str(), e.pszDecoder, Length) == 0
+								|| ::StrCmpNI(H265DecoderName.c_str(), e.pszDecoder, Length) == 0)) {
 						if (::MessageBox(
 									hDlg, e.pszMessage, TEXT("注意"),
 									MB_YESNO | MB_ICONINFORMATION) == IDYES)
