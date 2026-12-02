@@ -23,6 +23,7 @@
 #include <tchar.h>
 #include <cstdlib>
 #include <memory>
+#include <new>
 #include <string>
 #include "libpng/png.h"
 #include "zlib/zlib.h"
@@ -366,7 +367,11 @@ HGLOBAL LoadAribPng(const void *pData, size_t DataSize)
 		{{ 2, 1}, { 2, 0}}, // Interlaced image 6
 		{{ 1, 0}, { 2, 1}}, // Interlaced image 7
 	};
+	// ARIB のロゴは最大でも 64x36 なので、十分に大きな値で制限する
+	constexpr DWORD MAX_IMAGE_SIZE = 4096;
+
 	IHDR ImageHeader;
+	bool fImageHeader = false;
 	const BYTE *pCompressedImageData = nullptr;
 	size_t CompressedImageSize = 0;
 
@@ -374,7 +379,7 @@ HGLOBAL LoadAribPng(const void *pData, size_t DataSize)
 	while (Pos + 8 < DataSize) {
 		const DWORD ChunkSize = MSBFirst32(&p[Pos]);
 		const DWORD ChunkType = MSBFirst32(&p[Pos + 4]);
-		if (Pos + 8 + ChunkSize + 4 > DataSize)
+		if (DataSize - Pos < 12 || ChunkSize > DataSize - Pos - 12)
 			return nullptr;
 		if (crc32(crc32(0, Z_NULL, 0), &p[Pos + 4], ChunkSize + 4) != MSBFirst32(&p[Pos + 8 + ChunkSize]))
 			return nullptr;
@@ -400,6 +405,10 @@ HGLOBAL LoadAribPng(const void *pData, size_t DataSize)
 					&& ImageHeader.BitDepth != 16)
 					|| (ImageHeader.ColorType == 3 && ImageHeader.BitDepth > 8))
 				return nullptr;
+			if (ImageHeader.Width == 0 || ImageHeader.Width > MAX_IMAGE_SIZE
+					|| ImageHeader.Height == 0 || ImageHeader.Height > MAX_IMAGE_SIZE)
+				return nullptr;
+			fImageHeader = true;
 			break;
 
 		case CHUNK_TYPE('I', 'D', 'A', 'T'):
@@ -413,7 +422,7 @@ HGLOBAL LoadAribPng(const void *pData, size_t DataSize)
 		Pos += ChunkSize + 4;
 	}
 Decode:
-	if (pCompressedImageData == nullptr)
+	if (!fImageHeader || pCompressedImageData == nullptr)
 		return nullptr;
 
 	int PlanesPerPixel;
@@ -447,21 +456,30 @@ Decode:
 		if (i == 0)
 			break;
 	}
-	std::unique_ptr<BYTE[]> ImageData(new BYTE[ImageDataSize]);
+	std::unique_ptr<BYTE[]> ImageData(new(std::nothrow) BYTE[ImageDataSize]);
+	if (!ImageData)
+		return nullptr;
 
 	uLongf DecompressSize = static_cast<uLongf>(ImageDataSize);
 	if (uncompress(
 				ImageData.get(), &DecompressSize,
-				pCompressedImageData, static_cast<uLongf>(CompressedImageSize)) != Z_OK) {
+				pCompressedImageData, static_cast<uLongf>(CompressedImageSize)) != Z_OK
+			|| DecompressSize != ImageDataSize) {
 		return nullptr;
 	}
 
 	// 常に32ビットDIBに変換する
-	const HGLOBAL hDIB =::GlobalAlloc(GMEM_MOVEABLE, sizeof(BITMAPINFOHEADER) + ImageHeader.Width * 4 * ImageHeader.Height);
+	const HGLOBAL hDIB =::GlobalAlloc(
+		GMEM_MOVEABLE,
+		sizeof(BITMAPINFOHEADER) + static_cast<size_t>(ImageHeader.Width) * 4 * ImageHeader.Height);
 	if (hDIB == nullptr) {
 		return nullptr;
 	}
 	BITMAPINFOHEADER *pbmih = static_cast<BITMAPINFOHEADER*>(::GlobalLock(hDIB));
+	if (pbmih == nullptr) {
+		::GlobalFree(hDIB);
+		return nullptr;
+	}
 	pbmih->biSize = sizeof(BITMAPINFOHEADER);
 	pbmih->biWidth = ImageHeader.Width;
 	pbmih->biHeight = ImageHeader.Height;
