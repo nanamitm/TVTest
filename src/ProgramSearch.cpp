@@ -1676,6 +1676,12 @@ INT_PTR CEventSearchSettingsDialog::DlgProc(HWND hDlg, UINT uMsg, WPARAM wParam,
 
 void CEventSearchSettingsDialog::GetGenreSettings(CEventSearchSettings *pSettings) const
 {
+	// 既存の設定に上書きされる場合があるので、先にジャンルの指定を消しておく
+	pSettings->fGenre = false;
+	pSettings->Genre1 = 0x0000;
+	for (WORD &Genre2 : pSettings->Genre2)
+		Genre2 = 0x0000;
+
 	const HWND hwndGenre = ::GetDlgItem(m_hDlg, IDC_EVENTSEARCH_GENRE);
 	HTREEITEM hItem = TreeView_GetChild(hwndGenre, TVI_ROOT);
 	TVITEM tvi;
