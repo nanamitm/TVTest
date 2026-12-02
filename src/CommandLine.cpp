@@ -245,6 +245,12 @@ bool CArgsParser::GetValue(SYSTEMTIME *pValue) const
 		}
 	}
 
+	// 日付のみの指定(Y/M/D や M/D)では、末尾の数値が時刻として格納されているので日付に移す
+	if (TimeCount == 1 && DateCount > 0 && DateCount < 3) {
+		Date[DateCount++] = TimeValue[0];
+		TimeCount = 0;
+	}
+
 	if ((DateCount == 0 && TimeCount < 2) || TimeCount == 1)
 		return false;
 
