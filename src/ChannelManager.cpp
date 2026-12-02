@@ -143,12 +143,15 @@ bool CChannelManager::MakeDriverTuningSpaceList(const LibISDB::BonDriverSourceFi
 			int Channel = 0;
 			while (*p != _T('\0')) {
 				if (*p >= _T('0') && *p <= _T('9')) {
+					int Value = 0;
 					do {
-						Channel = Channel * 10 + (*p - _T('0'));
+						Value = Value * 10 + (*p - _T('0'));
 						p++;
 					} while (*p >= _T('0') && *p <= _T('9'));
-					if (::StrCmpNI(p, TEXT("ch"), 2) != 0)
-						Channel = 0;
+					if (::StrCmpNI(p, TEXT("ch"), 2) == 0) {
+						Channel = Value;
+						break;
+					}
 				} else {
 					p++;
 				}

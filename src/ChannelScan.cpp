@@ -458,6 +458,9 @@ bool CChannelScan::AutoUpdateChannelList(CTuningSpaceList *pTuningSpaceList, std
 										}
 
 										pChannelList->InsertChannel(Index, ChannelInfo);
+										// 挿入位置が現在の項目以前の場合、現在の項目の位置がずれる
+										if (Index <= Channel)
+											Channel++;
 
 										if (pMessageList != nullptr) {
 											StringFormat(
@@ -471,7 +474,7 @@ bool CChannelScan::AutoUpdateChannelList(CTuningSpaceList *pTuningSpaceList, std
 										}
 
 										fServiceMoved = true;
-										fUpdated = false;
+										fUpdated = true;
 									} else {
 										if (pMessageList != nullptr) {
 											StringFormat(
