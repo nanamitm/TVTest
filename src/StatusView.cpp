@@ -69,7 +69,7 @@ bool CStatusItem::SetWidth(int Width)
 		return false;
 	if (Width < m_MinWidth)
 		m_Width = m_MinWidth;
-	else if (m_MaxWidth > 0 && Width < m_MaxWidth)
+	else if (m_MaxWidth > 0 && Width > m_MaxWidth)
 		m_Width = m_MaxWidth;
 	else
 		m_Width = Width;
@@ -84,7 +84,7 @@ bool CStatusItem::SetActualWidth(int Width)
 	const int OldWidth = m_ActualWidth;
 	if (Width < m_MinWidth)
 		m_ActualWidth = m_MinWidth;
-	else if (m_MaxWidth > 0 && Width < m_MaxWidth)
+	else if (m_MaxWidth > 0 && Width > m_MaxWidth)
 		m_ActualWidth = m_MaxWidth;
 	else
 		m_ActualWidth = Width;
