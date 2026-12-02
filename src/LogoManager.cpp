@@ -661,8 +661,11 @@ CLogoManager::CLogoData *CLogoManager::FindLogoData(WORD NetworkID, WORD LogoID,
 			if (itr != m_LogoMap.end())
 				break;
 		}
-		if (itr == m_LogoMap.end())
+		if (itr == m_LogoMap.end()) {
+			// ファイルから読み込むロゴの種別に合わせたキーで登録する
 			LogoType = pPriority[0];
+			Key = GetMapKey(NetworkID, LogoID, LogoType);
+		}
 	} else {
 		Key = GetMapKey(NetworkID, LogoID, LogoType);
 		itr = m_LogoMap.find(Key);
