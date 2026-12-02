@@ -639,14 +639,17 @@ void CCaptionPanel::OnCaption(
 			}
 		}
 
-		for (size_t i = 0; i < Buff.length(); i++) {
+		for (size_t i = 0; i < Buff.length();) {
 			if (Buff[i] == '\f') {
 				if (i == 0 && !Lang.fContinue) {
 					Buff.replace(0, 1, TEXT("\r\n"));
-					i++;
+					i += 2;
 				} else {
+					// 削除した位置に次の文字が詰まるので、i は進めない
 					Buff.erase(i, 1);
 				}
+			} else {
+				i++;
 			}
 		}
 		Lang.fContinue =
