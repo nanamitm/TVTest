@@ -311,7 +311,7 @@ INT_PTR CColorSchemeOptions::DlgProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM
 				Palette[i].rgbRed = (255 * j) / 15;
 				i++;
 			}
-			for (int j = 0; j < CColorScheme::NUM_COLORS; j++) {
+			for (int j = 0; j < CColorScheme::NUM_COLORS && i < lengthof(Palette); j++) {
 				const COLORREF cr = m_ColorScheme->GetColor(j);
 				int k;
 
