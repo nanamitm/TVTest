@@ -246,7 +246,7 @@ bool CChannelPanel::UpdateEvents(CChannelEventInfo *pInfo, const LibISDB::DateTi
 				if (pInfo->SetEventInfo(i, &EventInfo))
 					fChanged = true;
 			} else {
-				for (; i < m_EventsPerChannel; i++) {
+				for (; i < NumEvents; i++) {
 					if (pInfo->SetEventInfo(i, nullptr))
 						fChanged = true;
 				}
