@@ -251,7 +251,8 @@ bool COSDManager::ShowVolumeOSD(int Volume)
 	CStaticStringFormatter Formatter(szText, lengthof(szText));
 	int i;
 
-	for (i = 0; i < std::min(Volume, 100) / (100 / VolumeSteps); i++)
+	const int FillCount = std::clamp(Volume, 0, 100) * VolumeSteps / 100;
+	for (i = 0; i < FillCount; i++)
 		Formatter.Append(m_Style.VolumeTextFill.c_str());
 	for (; i < VolumeSteps; i++)
 		Formatter.Append(m_Style.VolumeTextRemain.c_str());
