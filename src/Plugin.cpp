@@ -1964,7 +1964,7 @@ LRESULT CPlugin::OnCallback(PluginParam *pParam, MessageCode Message, LPARAM lPa
 			const CDriverManager *pDriverManager = &GetAppClass().DriverManager;
 			const CDriverInfo *pDriverInfo = pDriverManager->GetDriverInfo(Index);
 			if (pDriverInfo != nullptr) {
-				if (pszFileName != nullptr)
+				if (pszFileName != nullptr && MaxLength > 0)
 					StringCopy(pszFileName, pDriverInfo->GetFileName(), MaxLength);
 				return ::lstrlen(pDriverInfo->GetFileName());
 			}
@@ -3395,7 +3395,7 @@ LRESULT CPlugin::OnPluginMessage(WPARAM wParam, LPARAM lParam)
 
 			if (pszTuningSpaceName == nullptr)
 				return 0;
-			if (pszName != nullptr)
+			if (pszName != nullptr && MaxLength > 0)
 				StringCopy(pszName, pszTuningSpaceName, MaxLength);
 			return ::lstrlen(pszTuningSpaceName);
 		}
