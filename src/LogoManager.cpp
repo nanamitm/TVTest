@@ -703,8 +703,12 @@ CLogoManager::CLogoData *CLogoManager::LoadLogoData(WORD NetworkID, WORD LogoID,
 	int NewerVersion = -1;
 	do {
 		if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
-			int Version;
-			if (::StrToIntEx(&fd.cFileName[9], STIF_SUPPORT_HEX, &Version)) {
+			// バージョンは16進数3桁で保存されている
+			// (StrToIntEx の STIF_SUPPORT_HEX は "0x" が無いと10進数として解釈される)
+			LPCTSTR pszVersion = &fd.cFileName[9];
+			LPTSTR pEnd;
+			const int Version = static_cast<int>(std::_tcstol(pszVersion, &pEnd, 16));
+			if (pEnd == pszVersion + 3 && *pEnd == _T('_')) {
 				if (Version > NewerVersion) {
 					NewerVersion = Version;
 					StringCopy(szFileName, fd.cFileName);
