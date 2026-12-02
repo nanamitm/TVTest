@@ -757,12 +757,15 @@ void CAccelerator::SetDlgItemStatus(HWND hDlg)
 		const LPARAM Param = m_ListView.GetItemParam(Sel);
 		const WORD Key = GET_ACCEL_KEY(Param);
 		const BYTE Mod = GET_ACCEL_MOD(Param);
+		int KeySel = 0;
 		for (int i = 0; i < lengthof(AccelKeyList); i++) {
 			if (AccelKeyList[i].KeyCode == static_cast<unsigned>(Key)) {
-				::SendDlgItemMessage(hDlg, IDC_ACCELERATOR_KEY, CB_SETCURSEL, i + 1, 0);
+				KeySel = i + 1;
 				break;
 			}
 		}
+		// キーが割り当てられていない場合は「なし」を選択する
+		::SendDlgItemMessage(hDlg, IDC_ACCELERATOR_KEY, CB_SETCURSEL, KeySel, 0);
 		DlgCheckBox_Check(hDlg, IDC_ACCELERATOR_SHIFT, (Mod & MOD_SHIFT) != 0);
 		DlgCheckBox_Check(hDlg, IDC_ACCELERATOR_CONTROL, (Mod & MOD_CONTROL) != 0);
 		DlgCheckBox_Check(hDlg, IDC_ACCELERATOR_ALT, (Mod & MOD_ALT) != 0);
