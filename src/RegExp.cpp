@@ -226,8 +226,13 @@ bool CRegExpEngine_ECMAScript::Match(LPCTSTR pText, size_t Length, CRegExp::Text
 	MapTargetString(Text);
 
 	std::match_results<String::const_iterator> Results;
-	if (!std::regex_search(Text, Results, m_RegEx))
+	try {
+		if (!std::regex_search(Text, Results, m_RegEx))
+			return false;
+	} catch (...) {
+		// パターンと対象によっては error_complexity / error_stack が投げられる
 		return false;
+	}
 
 	if (pRange != nullptr) {
 		pRange->Start = Results.position();

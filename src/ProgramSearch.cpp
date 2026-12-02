@@ -2489,6 +2489,13 @@ void CProgramSearchDialog::HighlightKeyword()
 
 				while (*q != _T('\0') && m_Searcher.GetRegExp().Match(q, &Range)) {
 					q += Range.Start;
+					if (Range.Length == 0) {
+						// 空文字列に一致した場合は進めないと無限ループになる
+						if (*q == _T('\0'))
+							break;
+						q++;
+						continue;
+					}
 					cr.cpMin = LineIndex + static_cast<LONG>(q - szText);
 					cr.cpMax = cr.cpMin + static_cast<LONG>(Range.Length);
 					::SendMessage(hwndInfo, EM_EXSETSEL, 0, reinterpret_cast<LPARAM>(&cr));

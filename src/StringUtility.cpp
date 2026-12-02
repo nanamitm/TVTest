@@ -411,7 +411,7 @@ bool Encode(LPCWSTR pszSrc, String *pDst, LPCWSTR pszEncodeChars)
 	while (*p != L'\0') {
 		bool fEncode = false;
 
-		if (*p <= 0x19 || *p == L'%')
+		if (*p <= 0x1F || *p == L'%')
 			fEncode = true;
 		else if (pszEncodeChars != nullptr)
 			fEncode = ::StrChr(pszEncodeChars, *p) != nullptr;

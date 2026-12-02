@@ -27,8 +27,6 @@
 typedef LONG NTSTATUS;
 #endif
 
-#include <pshpack1.h>
-
 typedef enum _SECTION_INFORMATION_CLASS {
 	SectionBasicInformation,
 	SectionImageInformation
@@ -46,8 +44,6 @@ NTSTATUS NTAPI NtQuerySection(
 	PVOID InformationBuffer,
 	ULONG InformationBufferSize,
 	PULONG ResultLength);
-
-#include <poppack.h>
 
 
 
