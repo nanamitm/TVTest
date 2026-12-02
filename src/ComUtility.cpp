@@ -80,6 +80,7 @@ CVariant &CVariant::operator=(const CVariant &var)
 CVariant &CVariant::operator=(CVariant &&var) noexcept
 {
 	if (&var != this) {
+		::VariantClear(this);
 		*static_cast<VARIANT*>(this) = var;
 		::VariantInit(&var);
 	}
@@ -101,6 +102,7 @@ CVariant &CVariant::operator=(const VARIANT &var)
 CVariant &CVariant::operator=(VARIANT &&var) noexcept
 {
 	if (&var != this) {
+		::VariantClear(this);
 		*static_cast<VARIANT*>(this) = var;
 		::VariantInit(&var);
 	}
