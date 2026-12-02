@@ -551,7 +551,8 @@ void CDriverOptions::InitDlgItem(int Driver)
 				for (int i = 1; i < Count; i++) {
 					const CChannelInfo *pChInfo = m_InitChannelList.GetChannelInfo(
 						static_cast<int>(DlgComboBox_GetItemData(m_hDlg, IDC_DRIVEROPTIONS_INITCHANNEL_CHANNEL, i)));
-					if (pChInfo->GetSpace() == pSettings->GetInitialSpace()
+					if (pChInfo != nullptr
+							&& pChInfo->GetSpace() == pSettings->GetInitialSpace()
 							&& pChInfo->GetChannelIndex() == pSettings->GetInitialChannel()
 							&& (pSettings->GetInitialServiceID() < 0
 								|| pChInfo->GetServiceID() == pSettings->GetInitialServiceID())) {
@@ -618,6 +619,8 @@ void CDriverOptions::InitDlgItem(int Driver)
 
 void CDriverOptions::SetChannelList(int Driver)
 {
+	m_InitChannelList.Clear();
+
 	const CDriverSettings *pSettings = reinterpret_cast<CDriverSettings*>(
 		DlgComboBox_GetItemData(m_hDlg, IDC_DRIVEROPTIONS_DRIVERLIST, Driver));
 	if (pSettings == nullptr)
@@ -665,8 +668,6 @@ void CDriverOptions::SetChannelList(int Driver)
 
 void CDriverOptions::AddChannelList(const CChannelList *pChannelList)
 {
-	m_InitChannelList.Clear();
-
 	for (int i = 0; i < pChannelList->NumChannels(); i++) {
 		const CChannelInfo *pChannelInfo = pChannelList->GetChannelInfo(i);
 
