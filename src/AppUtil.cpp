@@ -125,17 +125,20 @@ BOOL CALLBACK CTVTestWindowFinder::FindWindowCallback(HWND hwnd, LPARAM lParam)
 		DWORD ProcessId;
 		HANDLE hProcess;
 		::GetWindowThreadProcessId(hwnd, &ProcessId);
-		hProcess = ::OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, FALSE, ProcessId);
+		// QueryFullProcessImageName() には PROCESS_QUERY_LIMITED_INFORMATION で足りる。
+		// それ以上を要求すると、管理者として実行中のプロセスなどは開けず、同じ exe と判定できない
+		hProcess = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, ProcessId);
 		if (hProcess != nullptr) {
 			DWORD FileNameSize = lengthof(szFileName);
-			if (::QueryFullProcessImageName(hProcess, 0, szFileName, &FileNameSize)
-					&& IsEqualFileName(szFileName, pThis->m_szModuleFileName)) {
+			const bool fFound =
+				::QueryFullProcessImageName(hProcess, 0, szFileName, &FileNameSize)
+				&& IsEqualFileName(szFileName, pThis->m_szModuleFileName);
+			::CloseHandle(hProcess);
+			if (fFound) {
 				pThis->m_hwndFound = hwnd;
-				::CloseHandle(hProcess);
 				return FALSE;
 			}
 		}
-		::CloseHandle(hProcess);
 	}
 	return TRUE;
 }

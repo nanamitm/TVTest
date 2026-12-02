@@ -845,8 +845,10 @@ bool CLogoManager::CLogoData::SaveBmpToFile(CImageCodec *pCodec, LPCTSTR pszFile
 	if (hDIB == nullptr)
 		return false;
 	const HANDLE hFile = ::CreateFile(pszFileName, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-	if (hFile == INVALID_HANDLE_VALUE)
+	if (hFile == INVALID_HANDLE_VALUE) {
+		::GlobalFree(hDIB);
 		return false;
+	}
 	const BITMAPINFOHEADER *pbmih = static_cast<BITMAPINFOHEADER*>(::GlobalLock(hDIB));
 	const DWORD InfoSize = static_cast<DWORD>(CalcDIBInfoSize(pbmih)), BitsSize = static_cast<DWORD>(CalcDIBBitsSize(pbmih));
 	DWORD Write;
