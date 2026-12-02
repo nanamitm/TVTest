@@ -46,6 +46,15 @@ bool CEpgDataStore::Open(LibISDB::EPGDatabase *pEPGDatabase, LPCTSTR pszFileName
 {
 	Close();
 
+	// 更新回数は開いたファイルのものなので、別のファイルを開く時は読み込んでいない状態に戻す
+	// (戻さないと、Save() が前のファイルの更新回数と比べて他のプロセスによる更新を取り込まない)
+	if (IsStringEmpty(pszFileName) || !IsEqualFileName(m_UpdateCountFileName.c_str(), pszFileName)) {
+		m_UpdateCount = 0;
+		m_UpdateCountFileName.clear();
+		if (pszFileName != nullptr)
+			m_UpdateCountFileName = pszFileName;
+	}
+
 	LibISDB::EPGDataFile::OpenFlag FileOpenFlags =
 		LibISDB::EPGDataFile::OpenFlag::Read |
 		LibISDB::EPGDataFile::OpenFlag::Write |
