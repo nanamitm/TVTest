@@ -27,6 +27,7 @@
 #include "LibISDB/LibISDB/Filters/FilterBase.hpp"
 #include "LibISDB/LibISDB/TS/TSPacket.hpp"
 #include <vector>
+#include <deque>
 
 
 namespace TVTest
@@ -180,7 +181,8 @@ namespace TVTest
 		Interface::IFilter *m_pFilter = nullptr;
 		CTSPacketInterface *m_pTSPacket;
 		LibISDB::DataBuffer m_OutputData;
-		std::vector<LibISDB::TSPacket> m_OutputPacket;
+		// m_OutputSequence が要素へのポインタを保持するため、追加で要素が移動しないコンテナを使う
+		std::deque<LibISDB::TSPacket> m_OutputPacket;
 		LibISDB::DataStreamSequence<LibISDB::DataBuffer *> m_OutputSequence;
 		bool m_fSourceProcessor = false;
 		CEventHandler *m_pEventHandler = nullptr;
