@@ -1443,7 +1443,10 @@ ProgramGuide::CServiceInfo * CProgramGuide::MakeServiceInfo(
 	if (!m_pChannelProvider->GetBonDriverFileName(GroupIndex, ChannelIndex, szBonDriver, lengthof(szBonDriver)))
 		szBonDriver[0] = _T('\0');
 
-	if (pService != nullptr)
+	// 既存のサービスはリストが所有しているので、ここでは削除しない
+	const bool fExistingService = pService != nullptr;
+
+	if (fExistingService)
 		pService->ClearEvents();
 
 	m_pEPGDatabase->EnumEventsSortedByTime(
@@ -1461,7 +1464,7 @@ ProgramGuide::CServiceInfo * CProgramGuide::MakeServiceInfo(
 		if (m_fExcludeNoEventServices)
 			return nullptr;
 		pService = new ProgramGuide::CServiceInfo(*pChannelInfo, szBonDriver, ChannelIndex);
-	} else {
+	} else if (!fExistingService) {
 		if (m_fExcludeCommonEventOnlyServices) {
 			const int NumEvents = pService->NumEvents();
 			int i;
