@@ -868,7 +868,9 @@ bool CProgramInfoStatusItem::UpdateContent()
 {
 	CCoreEngine &CoreEngine = GetAppClass().CoreEngine;
 
-	CoreEngine.GetCurrentEventInfo(&m_EventInfo, m_fNext);
+	// 取得できなかった場合は前の番組の情報が残らないようにする
+	if (!CoreEngine.GetCurrentEventInfo(&m_EventInfo, m_fNext))
+		m_EventInfo = LibISDB::EventInfo();
 
 	TCHAR szText[256];
 	CStaticStringFormatter Formatter(szText, lengthof(szText));
