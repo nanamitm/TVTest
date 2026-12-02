@@ -395,6 +395,9 @@ bool CSleepTimer::BeginTimer()
 	UINT_PTR Result;
 	WCHAR szLog[256];
 
+	// 条件が変わった場合に前のタイマーが残らないようにする
+	EndTimer();
+
 	if (m_Condition == SleepCondition::Duration) {
 		::wsprintfW(szLog, L"%lu 秒後にスリープします。", (unsigned long)m_SleepDuration);
 		m_pApp->AddLog(szLog);

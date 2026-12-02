@@ -733,9 +733,9 @@ void CMemoryCapture::InputStream(DWORD Format, const void *pData, std::size_t Si
 
 		// リングバッファに保存する
 		if (Size >= m_StreamSize) {
-			std::memcpy(m_pStreamBuffer, static_cast<const BYTE*>(pData) + (Size - m_StreamSize), Size);
+			std::memcpy(m_pStreamBuffer, static_cast<const BYTE*>(pData) + (Size - m_StreamSize), m_StreamSize);
 			m_StreamPos = 0;
-			m_StreamAvail = Size;
+			m_StreamAvail = m_StreamSize;
 		} else {
 			std::size_t EndPos = (m_StreamPos + m_StreamAvail) % m_StreamSize;
 			std::size_t Remain = std::min(m_StreamSize - EndPos, Size);
@@ -2164,16 +2164,28 @@ INT_PTR CALLBACK CMemoryCapture::SettingsDlgProc(
 				bool fAccumulateAlways =
 					::IsDlgButtonChecked(hDlg, IDC_SETTINGS_ACCUMULATE_ALWAYS) == BST_CHECKED;
 
+				bool fAllocated = false;
 				if (pThis->m_VideoMemorySizeInMB != VideoMemorySizeInMB) {
 					pThis->m_VideoMemorySizeInMB = VideoMemorySizeInMB;
-					if (fAccumulateAlways || pThis->m_hwnd != nullptr)
+					if (fAccumulateAlways || pThis->m_hwnd != nullptr) {
 						pThis->AllocateStreamBuffer();
+						fAllocated = true;
+					}
 				}
 
 				if (pThis->m_fAccumulateAlways != fAccumulateAlways) {
 					pThis->m_fAccumulateAlways = fAccumulateAlways;
-					if (fAccumulateAlways && pThis->m_hwnd == nullptr)
-						pThis->m_pApp->SetVideoStreamCallback(VideoStreamCallback, pThis);
+					// ウィンドウが開いている間はウィンドウ側で確保/解放する
+					if (pThis->m_hwnd == nullptr) {
+						if (fAccumulateAlways) {
+							if (!fAllocated)
+								pThis->AllocateStreamBuffer();
+							pThis->m_pApp->SetVideoStreamCallback(VideoStreamCallback, pThis);
+						} else {
+							pThis->m_pApp->SetVideoStreamCallback(nullptr);
+							pThis->FreeStreamBuffer();
+						}
+					}
 				}
 
 				pThis->m_SkipFrames =

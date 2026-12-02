@@ -60,7 +60,7 @@ static inline int RoundToInt(double Value)
 // バンドパスフィルタクラス
 class CBandPass
 {
-	static constexpr int MAX_CHANNELS = 6;   // 最大チャンネル数(5.1ch)
+	static constexpr int MAX_CHANNELS = 24;  // 最大チャンネル数(22.2ch)
 	static constexpr int MAX_FREQUENCY = 16; // 最大周波数分割数
 
 	double m_Coef[MAX_FREQUENCY * MAX_CHANNELS];
@@ -139,11 +139,16 @@ void CBandPass::SetPreAmplifier(double Volume)
 
 void CBandPass::ProcessSamples(short *pData, DWORD Samples, int Channels)
 {
+	if (Channels <= 0)
+		return;
+
+	// 対応数を超えるチャンネルはそのままにする
+	const int ProcessChannels = Channels < MAX_CHANNELS ? Channels : MAX_CHANNELS;
 	short *p = pData;
 
 	::EnterCriticalSection(&m_Lock);
 	for (DWORD i = 0; i < Samples; i++) {
-		for (int j = 0; j < Channels; j++) {
+		for (int j = 0; j < ProcessChannels; j++) {
 			double Value = (double)*p * m_PreAmplifier;
 			int eq;
 			double u[MAX_FREQUENCY];
@@ -167,6 +172,7 @@ void CBandPass::ProcessSamples(short *pData, DWORD Samples, int Channels)
 				v = -32768;
 			*p++ = (short)v;
 		}
+		p += Channels - ProcessChannels;
 	}
 	::LeaveCriticalSection(&m_Lock);
 }
