@@ -733,9 +733,9 @@ void CMemoryCapture::InputStream(DWORD Format, const void *pData, std::size_t Si
 
 		// リングバッファに保存する
 		if (Size >= m_StreamSize) {
-			std::memcpy(m_pStreamBuffer, static_cast<const BYTE*>(pData) + (Size - m_StreamSize), Size);
+			std::memcpy(m_pStreamBuffer, static_cast<const BYTE*>(pData) + (Size - m_StreamSize), m_StreamSize);
 			m_StreamPos = 0;
-			m_StreamAvail = Size;
+			m_StreamAvail = m_StreamSize;
 		} else {
 			std::size_t EndPos = (m_StreamPos + m_StreamAvail) % m_StreamSize;
 			std::size_t Remain = std::min(m_StreamSize - EndPos, Size);
