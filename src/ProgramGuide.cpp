@@ -6902,7 +6902,8 @@ void CTimeToolbar::OnCustomDraw(NMTBCUSTOMDRAW *pnmtb, HDC hdc)
 		}
 	} else {
 		Hour = LOWORD(pnmtb->nmcd.lItemlParam);
-		Style = m_TimeButtonTheme.TimeStyle[Hour / 3];
+		// カスタム時刻では 24 時以降(25時など)も指定できる
+		Style = m_TimeButtonTheme.TimeStyle[Hour % 24 / 3];
 		if (Style.Back.Fill.Type == Theme::FillType::Gradient)
 			Style.Back.Fill.Gradient.Rotate(Theme::GradientStyle::RotateType::Right);
 		Style.Back.Border.Type =
