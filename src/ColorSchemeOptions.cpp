@@ -243,8 +243,21 @@ INT_PTR CColorSchemeOptions::DlgProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM
 			for (int i = 0; i < m_PresetList.NumColorSchemes(); i++) {
 				DlgComboBox_AddItem(hDlg, IDC_COLORSCHEME_PRESET, i);
 			}
-			DlgComboBox_SetCurSel(hDlg, IDC_COLORSCHEME_PRESET, CurPreset < 0 ? 0 : CurPreset);
-			EnableDlgItem(hDlg, IDC_COLORSCHEME_DELETE, CurPreset > 0);
+			{
+				// コンボボックスはソートされるので、項目データからリスト上の位置を探す
+				const int PresetIndex = CurPreset < 0 ? 0 : CurPreset;
+				const int ItemCount = static_cast<int>(DlgComboBox_GetCount(hDlg, IDC_COLORSCHEME_PRESET));
+				for (int i = 0; i < ItemCount; i++) {
+					if (static_cast<int>(DlgComboBox_GetItemData(hDlg, IDC_COLORSCHEME_PRESET, i)) == PresetIndex) {
+						DlgComboBox_SetCurSel(hDlg, IDC_COLORSCHEME_PRESET, i);
+						break;
+					}
+				}
+				const CColorScheme *pPreset = m_PresetList.GetColorScheme(PresetIndex);
+				EnableDlgItem(
+					hDlg, IDC_COLORSCHEME_DELETE,
+					pPreset != nullptr && pPreset->IsLoadedFromFile());
+			}
 
 			for (int i = 0; i < CColorScheme::NUM_COLORS; i++) {
 				DlgListBox_AddItem(hDlg, IDC_COLORSCHEME_LIST, m_ColorScheme->GetColor(i));
@@ -311,7 +324,7 @@ INT_PTR CColorSchemeOptions::DlgProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM
 				Palette[i].rgbRed = (255 * j) / 15;
 				i++;
 			}
-			for (int j = 0; j < CColorScheme::NUM_COLORS; j++) {
+			for (int j = 0; j < CColorScheme::NUM_COLORS && i < lengthof(Palette); j++) {
 				const COLORREF cr = m_ColorScheme->GetColor(j);
 				int k;
 
@@ -566,12 +579,17 @@ INT_PTR CColorSchemeOptions::DlgProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM
 				} else {
 					InvalidateDlgItem(hDlg, IDC_COLORSCHEME_PRESET);
 					const int ItemCount = static_cast<int>(DlgComboBox_GetCount(hDlg, IDC_COLORSCHEME_PRESET));
+					int Item = -1;
 					for (int i = 0; i < ItemCount; i++) {
 						if (DlgComboBox_GetItemData(hDlg, IDC_COLORSCHEME_PRESET, i) == Index) {
-							Index = i;
+							Item = i;
 							break;
 						}
 					}
+					// 削除したテーマと同じ名前で保存した場合は項目を戻す
+					if (Item < 0)
+						Item = static_cast<int>(DlgComboBox_AddItem(hDlg, IDC_COLORSCHEME_PRESET, Index));
+					Index = Item;
 				}
 				DlgComboBox_SetCurSel(hDlg, IDC_COLORSCHEME_PRESET, Index);
 

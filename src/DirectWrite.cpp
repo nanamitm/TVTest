@@ -694,9 +694,11 @@ bool CDirectWriteRenderer::GetFontMetrics(CDirectWriteFont &Font, FontMetrics *p
 					}
 				}
 			}
+
+			pFontCollection->Release();
 		}
 
-		pFontCollection->Release();
+		pTextFormat->Release();
 	}
 
 	return SUCCEEDED(hr);

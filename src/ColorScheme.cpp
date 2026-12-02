@@ -755,7 +755,13 @@ bool CColorScheme::Load(CSettings &Settings)
 
 		StringFormat(szName, TEXT("{}Style"), m_GradientInfoList[i].pszText);
 		m_FillList[i].Type = Theme::FillType::Gradient;
-		if (Settings.Read(szName, szText, lengthof(szText))) {
+		bool fFillType = Settings.Read(szName, szText, lengthof(szText));
+		if (!fFillType) {
+			// 以前のバージョンは "{}Type" で保存していた
+			StringFormat(szName, TEXT("{}Type"), m_GradientInfoList[i].pszText);
+			fFillType = Settings.Read(szName, szText, lengthof(szText));
+		}
+		if (fFillType) {
 			for (int j = 0; j < lengthof(FillTypeNameList); j++) {
 				if (::lstrcmpi(szText, FillTypeNameList[j]) == 0) {
 					m_FillList[i].Type = static_cast<Theme::FillType>(j);
@@ -954,7 +960,7 @@ bool CColorScheme::Save(CSettings &Settings, SaveFlag Flags) const
 		for (int i = 0; i < NUM_GRADIENTS; i++) {
 			TCHAR szName[128];
 
-			StringFormat(szName, TEXT("{}Type"), m_GradientInfoList[i].pszText);
+			StringFormat(szName, TEXT("{}Style"), m_GradientInfoList[i].pszText);
 			Settings.Write(szName, FillTypeNameList[static_cast<int>(m_FillList[i].Type)]);
 			StringFormat(szName, TEXT("{}Gradient"), m_GradientInfoList[i].pszText);
 			Settings.Write(szName, GradientTypeNameList[static_cast<int>(m_FillList[i].Gradient.Type)]);

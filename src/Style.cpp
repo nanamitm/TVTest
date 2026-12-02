@@ -81,9 +81,10 @@ bool CStyleManager::Load(LPCTSTR pszFileName)
 						IntValue Value;
 						if (ParseValue(e.Value.c_str(), &Value))
 							Set(e.Name.c_str(), Value);
-					} else if (StringUtility::IsEqualNoCase(e.Value, TEXT("true"))
-							|| StringUtility::IsEqualNoCase(e.Value, TEXT("false"))) {
-						Set(e.Name.c_str(), e.Value[0] == _T('t'));
+					} else if (StringUtility::IsEqualNoCase(e.Value, TEXT("true"))) {
+						Set(e.Name.c_str(), true);
+					} else if (StringUtility::IsEqualNoCase(e.Value, TEXT("false"))) {
+						Set(e.Name.c_str(), false);
 					} else if (e.Value.length() >= 2
 							&& e.Value.front() == _T('\"')
 							&& e.Value.back() == _T('\"')) {
