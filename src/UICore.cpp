@@ -1845,7 +1845,8 @@ bool CUICore::CTunerSelectMenu::Create(HWND hwnd)
 			m_Menu.Append(
 				hmenuSpace, szText,
 				pChannelList != nullptr && pChannelList->NumEnableChannels() > 0 ? MF_ENABLED : MF_GRAYED);
-			Command += pChannelList->NumChannels();
+			if (pChannelList != nullptr)
+				Command += pChannelList->NumChannels();
 		}
 
 		if (Command > CM_SPACE_CHANNEL_FIRST)
