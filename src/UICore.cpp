@@ -1949,18 +1949,22 @@ bool CUICore::CTunerSelectMenu::OnInitMenuPopup(HMENU hmenu)
 	if (!m_Menu.IsCreated())
 		return false;
 
-	if (m_UICore.InitChannelMenuPopup(m_Menu.GetPopupHandle(), hmenu))
+	// チューナーを開いていない場合、メニューの先頭からドライバの項目が並ぶ
+	const bool fIsTunerOpen = m_UICore.m_App.CoreEngine.IsTunerOpen();
+
+	if (fIsTunerOpen && m_UICore.InitChannelMenuPopup(m_Menu.GetPopupHandle(), hmenu))
 		return true;
 
 	bool fChannelMenu = false;
 	const int Count = m_Menu.GetItemCount();
 	int i = 0;
-	if (m_UICore.m_App.CoreEngine.IsTunerOpen()) {
+	if (fIsTunerOpen) {
 		i = m_UICore.m_App.ChannelManager.NumSpaces();
 		if (i > 1)
 			i++;
+		i++; // セパレータ
 	}
-	for (i++; i < Count; i++) {
+	for (; i < Count; i++) {
 		const HMENU hmenuChannel = m_Menu.GetSubMenu(i);
 		const int Items = ::GetMenuItemCount(hmenuChannel);
 
