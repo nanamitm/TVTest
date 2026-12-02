@@ -732,9 +732,10 @@ bool CEventSearcher::MatchKeyword(const LibISDB::EventInfo *pEventInfo, LPCTSTR 
 		} else {
 			Delimiter = ' ';
 		}
-		int i;
-		for (i = 0; *p != Delimiter && *p != '|' && *p != '\0'; i++) {
-			szWord[i] = *p++;
+		int i = 0;
+		for (; *p != Delimiter && *p != '|' && *p != '\0'; p++) {
+			if (i < lengthof(szWord))
+				szWord[i++] = *p;
 		}
 		if (*p == Delimiter)
 			p++;
@@ -2520,9 +2521,11 @@ void CProgramSearchDialog::HighlightKeyword()
 					} else {
 						Delimiter = _T(' ');
 					}
-					int KeywordLength;
-					for (KeywordLength = 0; *p != Delimiter && *p != _T('|') && *p != _T('\0'); KeywordLength++)
-						szWord[KeywordLength] = *p++;
+					int KeywordLength = 0;
+					for (; *p != Delimiter && *p != _T('|') && *p != _T('\0'); p++) {
+						if (KeywordLength < lengthof(szWord))
+							szWord[KeywordLength++] = *p;
+					}
 					if (*p == Delimiter)
 						p++;
 					if (!fMinus && KeywordLength > 0) {
