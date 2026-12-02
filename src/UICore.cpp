@@ -670,11 +670,12 @@ int CUICore::FormatCurrentAudioText(LPTSTR pszText, int MaxLength) const
 			LibISDB::String::size_type Pos = AudioInfo.Text.find(TEXT('\r'));
 			if (Pos != LibISDB::String::npos) {
 				TCHAR szBuf[64];
-				StringCopy(szBuf, AudioInfo.Text.c_str(), Pos);
+				const size_t Length = std::min(Pos, lengthof(szBuf) - 1);
+				StringCopy(szBuf, AudioInfo.Text.c_str(), Length + 1);
 				Pos++;
 				if (Pos < AudioInfo.Text.length() && AudioInfo.Text[Pos] == TEXT('\n'))
 					Pos++;
-				StringFormat(szBuf + Pos, lengthof(szBuf) - Pos, TEXT("/{}"), AudioInfo.Text.c_str() + Pos);
+				StringFormat(szBuf + Length, lengthof(szBuf) - Length, TEXT("/{}"), AudioInfo.Text.c_str() + Pos);
 				StringUtility::ToHalfWidthNoKatakana(
 					szBuf, szAudio, lengthof(szAudio));
 			} else {
