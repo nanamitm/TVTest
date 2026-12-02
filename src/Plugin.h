@@ -171,7 +171,7 @@ namespace TVTest
 
 		// CStatusItem
 			LPCTSTR GetIDText() const override { return m_IDText.c_str(); }
-			LPCTSTR GetName() const override { return m_pItem->Name.c_str(); }
+			LPCTSTR GetName() const override { return m_pItem != nullptr ? m_pItem->Name.c_str() : m_IDText.c_str(); }
 			void Draw(HDC hdc, const RECT &ItemRect, const RECT &DrawRect, DrawFlag Flags) override;
 			void OnLButtonDown(int x, int y) override;
 			void OnLButtonUp(int x, int y) override;
