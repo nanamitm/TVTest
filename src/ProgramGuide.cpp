@@ -5119,7 +5119,7 @@ CProgramGuide::CFrame::~CFrame()
 CProgramGuide::CProgramCustomizer::~CProgramCustomizer()
 {
 	if (m_pProgramGuide != nullptr)
-		m_pProgramGuide->SetEventHandler(nullptr);
+		m_pProgramGuide->SetProgramCustomizer(nullptr);
 }
 
 
