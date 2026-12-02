@@ -676,7 +676,7 @@ bool CAppCore::SetCommandLineChannel(const CCommandLineOptions *pCmdLine)
 			for (int Space = 0; Space < m_App.ChannelManager.NumSpaces(); Space++) {
 				const CChannelList *pChannelList = m_App.ChannelManager.GetChannelList(Space);
 				if (pChannelList != nullptr
-						|| (pCmdLine->m_TuningSpace < 0 || Space == pCmdLine->m_TuningSpace)) {
+						&& (pCmdLine->m_TuningSpace < 0 || Space == pCmdLine->m_TuningSpace)) {
 					const int Channel = pChannelList->Find(FindChannel, i == 0);
 					if (Channel >= 0) {
 						return SetChannel(Space, Channel, pCmdLine->m_ServiceID);
