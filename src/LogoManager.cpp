@@ -661,8 +661,11 @@ CLogoManager::CLogoData *CLogoManager::FindLogoData(WORD NetworkID, WORD LogoID,
 			if (itr != m_LogoMap.end())
 				break;
 		}
-		if (itr == m_LogoMap.end())
+		if (itr == m_LogoMap.end()) {
+			// ファイルから読み込むロゴの種別に合わせたキーで登録する
 			LogoType = pPriority[0];
+			Key = GetMapKey(NetworkID, LogoID, LogoType);
+		}
 	} else {
 		Key = GetMapKey(NetworkID, LogoID, LogoType);
 		itr = m_LogoMap.find(Key);
@@ -700,8 +703,12 @@ CLogoManager::CLogoData *CLogoManager::LoadLogoData(WORD NetworkID, WORD LogoID,
 	int NewerVersion = -1;
 	do {
 		if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
-			int Version;
-			if (::StrToIntEx(&fd.cFileName[9], STIF_SUPPORT_HEX, &Version)) {
+			// バージョンは16進数3桁で保存されている
+			// (StrToIntEx の STIF_SUPPORT_HEX は "0x" が無いと10進数として解釈される)
+			LPCTSTR pszVersion = &fd.cFileName[9];
+			LPTSTR pEnd;
+			const int Version = static_cast<int>(std::_tcstol(pszVersion, &pEnd, 16));
+			if (pEnd == pszVersion + 3 && *pEnd == _T('_')) {
 				if (Version > NewerVersion) {
 					NewerVersion = Version;
 					StringCopy(szFileName, fd.cFileName);

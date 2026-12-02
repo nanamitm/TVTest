@@ -1295,7 +1295,7 @@ INT_PTR CRecordManager::CRecordSettingsDialog::DlgProc(HWND hDlg, UINT uMsg, WPA
 					m_pSettings->SetSaveDataCarrousel(
 						DlgCheckBox_IsChecked(hDlg, IDC_RECORD_SAVEDATACARROUSEL));
 
-					const int Sel = static_cast<int>(DlgComboBox_GetCurSel(hDlg, IDC_RECORDOPTIONS_WRITEPLUGIN)) - 1;
+					const int Sel = static_cast<int>(DlgComboBox_GetCurSel(hDlg, IDC_RECORD_WRITEPLUGIN)) - 1;
 					if (Sel >= 0 && static_cast<size_t>(Sel) < m_pRecManager->m_WritePluginList.size())
 						m_pSettings->m_WritePlugin = m_pRecManager->m_WritePluginList[Sel];
 					else
