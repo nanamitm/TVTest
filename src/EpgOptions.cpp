@@ -166,6 +166,7 @@ bool CEpgOptions::LoadEpgFile(
 {
 	CEpgDataStore *pEpgDataStore = nullptr;
 	CFilePath EpgDataPath;
+	bool fLoadEdcbData = false;
 	CEpgDataLoader *pEdcbDataLoader = nullptr;
 	String EdcbDataFolder;
 
@@ -180,22 +181,40 @@ bool CEpgOptions::LoadEpgFile(
 	if (!!(Flags & EpgFileLoadFlag::EdcbData) && m_fUseEDCBData && !m_EDCBDataFolder.empty()) {
 		if (GetAbsolutePath(m_EDCBDataFolder, &EdcbDataFolder)) {
 			if (::PathIsDirectory(EdcbDataFolder.c_str())) {
-				m_EpgDataLoader = std::make_unique<CEpgDataLoader>();
-				pEdcbDataLoader = m_EpgDataLoader.get();
+				fLoadEdcbData = true;
 			}
 		}
 	}
 
-	if ((pEpgDataStore != nullptr) || (pEdcbDataLoader != nullptr)) {
-		m_EpgFileLoader = std::make_unique<CEpgFileLoader>();
-		if (!m_EpgFileLoader->StartLoading(
-					pEPGDatabase,
-					pEpgDataStore, EpgDataPath,
-					pEdcbDataLoader, EdcbDataFolder,
-					pEventHandler)) {
-			m_EpgFileLoader.reset();
-			return false;
+	if ((pEpgDataStore == nullptr) && !fLoadEdcbData)
+		return true;
+
+	// 前回の読み込みが終わってからローダーを作り直す
+	// (読み込み中に作り直すと、スレッドが使っている CEpgDataLoader を解放したり、
+	//  CEpgFileLoader のデストラクタがスレッドを強制終了したりする)
+	if (m_EpgFileLoader) {
+		if (m_EpgFileLoader->IsLoading()) {
+			// EDCB のデータはこれから読み直すので、前回の分は途中で切り上げてよい
+			if (fLoadEdcbData)
+				m_EpgFileLoader->AbortEdcbDataLoading();
+			m_EpgFileLoader->WaitLoading();
 		}
+		m_EpgFileLoader.reset();
+	}
+
+	if (fLoadEdcbData) {
+		m_EpgDataLoader = std::make_unique<CEpgDataLoader>();
+		pEdcbDataLoader = m_EpgDataLoader.get();
+	}
+
+	m_EpgFileLoader = std::make_unique<CEpgFileLoader>();
+	if (!m_EpgFileLoader->StartLoading(
+				pEPGDatabase,
+				pEpgDataStore, EpgDataPath,
+				pEdcbDataLoader, EdcbDataFolder,
+				pEventHandler)) {
+		m_EpgFileLoader.reset();
+		return false;
 	}
 
 	return true;
@@ -668,6 +687,15 @@ bool CEpgOptions::CEpgFileLoader::WaitLoading(DWORD Timeout)
 			return false;
 	}
 	return true;
+}
+
+
+// EDCB のデータの読み込みを途中で切り上げる
+// (EpgData の読み込みは中断されず、終わった後で EDCB の読み込みに入らなくなる)
+void CEpgOptions::CEpgFileLoader::AbortEdcbDataLoading()
+{
+	if (m_hAbortEvent != nullptr)
+		::SetEvent(m_hAbortEvent);
 }
 
 

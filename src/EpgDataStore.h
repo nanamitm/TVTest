@@ -74,6 +74,7 @@ namespace TVTest
 		HANDLE m_hThread = nullptr;
 		CEventHandler *m_pEventHandler = nullptr;
 		uint64_t m_UpdateCount = 0;
+		String m_UpdateCountFileName;
 		DWORD m_LockTimeout = 10000;
 	};
 

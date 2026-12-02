@@ -118,6 +118,7 @@ namespace TVTest
 			bool IsLoading();
 			bool IsEpgDataLoading();
 			bool WaitLoading(DWORD Timeout = INFINITE);
+			void AbortEdcbDataLoading();
 
 		private:
 			enum {
