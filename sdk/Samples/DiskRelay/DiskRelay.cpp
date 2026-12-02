@@ -192,13 +192,24 @@ bool CDiskRelay::CheckFreeSpace()
 					::PathAddBackslash(szPath);
 					if (::GetDiskFreeSpaceEx(szPath, &FreeSpace, nullptr, nullptr)
 							&& FreeSpace.QuadPart > (ULONGLONG)m_LowFreeSpace * 0x100000) {
-						::lstrcat(szPath, ::PathFindFileName(szFileName));
-						::wsprintf(
-							::PathFindExtension(szPath), TEXT(".part%d%s"),
-							m_NextFolder + 2,
-							::PathFindExtension(szFileName));
-						if (m_pApp->RelayRecord(szPath))
-							return true;
+						LPCTSTR pszName = ::PathFindFileName(szFileName);
+						LPCTSTR pszExtension = ::PathFindExtension(pszName);
+						TCHAR szPart[16];
+						::wsprintf(szPart, TEXT(".part%d"), m_NextFolder + 2);
+						const int FolderLength = ::lstrlen(szPath);
+						const int NameLength = static_cast<int>(pszExtension - pszName);
+						// パスが長すぎる場合は使わない
+						if (FolderLength + NameLength + ::lstrlen(szPart) + ::lstrlen(pszExtension) < MAX_PATH) {
+							::lstrcpyn(szPath + FolderLength, pszName, NameLength + 1);
+							::lstrcat(szPath, szPart);
+							::lstrcat(szPath, pszExtension);
+							if (m_pApp->RelayRecord(szPath))
+								return true;
+						} else {
+							m_pApp->AddLog(
+								TEXT("予備のフォルダのパスが長すぎます。"),
+								TVTest::LOG_TYPE_WARNING);
+						}
 					}
 				}
 			}
