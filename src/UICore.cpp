@@ -670,11 +670,12 @@ int CUICore::FormatCurrentAudioText(LPTSTR pszText, int MaxLength) const
 			LibISDB::String::size_type Pos = AudioInfo.Text.find(TEXT('\r'));
 			if (Pos != LibISDB::String::npos) {
 				TCHAR szBuf[64];
-				StringCopy(szBuf, AudioInfo.Text.c_str(), Pos);
+				const size_t Length = std::min(Pos, lengthof(szBuf) - 1);
+				StringCopy(szBuf, AudioInfo.Text.c_str(), Length + 1);
 				Pos++;
 				if (Pos < AudioInfo.Text.length() && AudioInfo.Text[Pos] == TEXT('\n'))
 					Pos++;
-				StringFormat(szBuf + Pos, lengthof(szBuf) - Pos, TEXT("/{}"), AudioInfo.Text.c_str() + Pos);
+				StringFormat(szBuf + Length, lengthof(szBuf) - Length, TEXT("/{}"), AudioInfo.Text.c_str() + Pos);
 				StringUtility::ToHalfWidthNoKatakana(
 					szBuf, szAudio, lengthof(szAudio));
 			} else {
@@ -757,7 +758,7 @@ bool CUICore::GetSelectedAudioText(LPTSTR pszText, int MaxLength) const
 			if (!AudioInfo.Text.empty()) {
 				LibISDB::String::size_type Pos = AudioInfo.Text.find(TEXT('\r'));
 				if (Pos != LibISDB::String::npos) {
-					StringCopy(szAudio1, AudioInfo.Text.c_str(), std::min(lengthof(szAudio1), Pos));
+					StringCopy(szAudio1, AudioInfo.Text.c_str(), std::min(lengthof(szAudio1), Pos + 1));
 					Pos++;
 					if (Pos < AudioInfo.Text.length() && AudioInfo.Text[Pos] == TEXT('\n'))
 						Pos++;
@@ -1948,18 +1949,22 @@ bool CUICore::CTunerSelectMenu::OnInitMenuPopup(HMENU hmenu)
 	if (!m_Menu.IsCreated())
 		return false;
 
-	if (m_UICore.InitChannelMenuPopup(m_Menu.GetPopupHandle(), hmenu))
+	// チューナーを開いていない場合、メニューの先頭からドライバの項目が並ぶ
+	const bool fIsTunerOpen = m_UICore.m_App.CoreEngine.IsTunerOpen();
+
+	if (fIsTunerOpen && m_UICore.InitChannelMenuPopup(m_Menu.GetPopupHandle(), hmenu))
 		return true;
 
 	bool fChannelMenu = false;
 	const int Count = m_Menu.GetItemCount();
 	int i = 0;
-	if (m_UICore.m_App.CoreEngine.IsTunerOpen()) {
+	if (fIsTunerOpen) {
 		i = m_UICore.m_App.ChannelManager.NumSpaces();
 		if (i > 1)
 			i++;
+		i++; // セパレータ
 	}
-	for (i++; i < Count; i++) {
+	for (; i < Count; i++) {
 		const HMENU hmenuChannel = m_Menu.GetSubMenu(i);
 		const int Items = ::GetMenuItemCount(hmenuChannel);
 
