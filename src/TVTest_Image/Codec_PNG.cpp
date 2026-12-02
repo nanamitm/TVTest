@@ -551,16 +551,22 @@ Decode:
 				const int x1 = x * Adam7[i][0][0] + Adam7[i][0][1];
 				switch (ImageHeader.ColorType) {
 				case 0: // Grayscale
-					pDestLine[x1 * 4 + 0] = Sample[0];
-					pDestLine[x1 * 4 + 1] = Sample[0];
-					pDestLine[x1 * 4 + 2] = Sample[0];
-					pDestLine[x1 * 4 + 3] = 0xFF;
+					{
+						const BYTE Gray = static_cast<BYTE>((Sample[0] * 255) / SampleMask);
+						pDestLine[x1 * 4 + 0] = Gray;
+						pDestLine[x1 * 4 + 1] = Gray;
+						pDestLine[x1 * 4 + 2] = Gray;
+						pDestLine[x1 * 4 + 3] = 0xFF;
+					}
 					break;
 				case 4: // Grayscale + Alpha
-					pDestLine[x1 * 4 + 0] = Sample[0];
-					pDestLine[x1 * 4 + 1] = Sample[0];
-					pDestLine[x1 * 4 + 2] = Sample[0];
-					pDestLine[x1 * 4 + 3] = Sample[1];
+					{
+						const BYTE Gray = static_cast<BYTE>((Sample[0] * 255) / SampleMask);
+						pDestLine[x1 * 4 + 0] = Gray;
+						pDestLine[x1 * 4 + 1] = Gray;
+						pDestLine[x1 * 4 + 2] = Gray;
+						pDestLine[x1 * 4 + 3] = static_cast<BYTE>((Sample[1] * 255) / SampleMask);
+					}
 					break;
 				case 2: // True color
 					pDestLine[x1 * 4 + 0] = (Sample[2] * 255) / SampleMask;
