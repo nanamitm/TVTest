@@ -1277,10 +1277,9 @@ int CAppMain::Main(HINSTANCE hInstance, LPCTSTR pszCmdLine, int nCmdShow)
 			AddLog(
 				CLogItem::LogType::Error,
 				TEXT("コマンドラインから番組表の取得を開始できませんでした。"));
-			if (CmdLineOptions.m_fEpgCaptureExit) {
-				SetExitCode(2);
-				Exit();
-			}
+			// 専用のプロセスで映像も表示しないので、取得できなければ残しておく意味がない
+			SetExitCode(2);
+			Exit();
 		}
 	}
 
