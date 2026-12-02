@@ -359,7 +359,9 @@ void CControllerManager::InitDlgItems()
 		const int NumButtons = pController->NumButtons();
 
 		if (!Info.fSettingsLoaded) {
-			if (LoadControllerSettings(pController->GetName()))
+			// 設定がまだ保存されていない場合は読み込まれないので、
+			// 編集中の設定を既定値で上書きしないようにする
+			if (LoadControllerSettings(pController->GetName()) && Info.fSettingsLoaded)
 				m_CurSettingsList[Sel] = Info.Settings;
 		}
 
