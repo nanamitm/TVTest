@@ -65,7 +65,7 @@ bool CTaskbarOptions::ReadSettings(CSettings &Settings)
 		const CCommandManager &CommandManager = GetAppClass().CommandManager;
 		String Command;
 
-		for (int i = 0; TaskCount; i++) {
+		for (int i = 0; i < TaskCount; i++) {
 			TCHAR szKey[32];
 			StringFormat(szKey, TEXT("Task{}"), i);
 			if (!Settings.Read(szKey, &Command))
