@@ -159,8 +159,10 @@ bool CChannelPanel::ReadSettings(CSettings &Settings)
 
 	int EventsPerChannel = m_EventsPerChannel;
 	int AdditionalEvents = m_ExpandAdditionalEvents;
-	if (Settings.Read(TEXT("ChannelPanelEventsPerChannel"), &EventsPerChannel)
-			|| Settings.Read(TEXT("ChannelPanelExpandEvents"), &AdditionalEvents))
+	// || で繋ぐと前者が読めた場合に後者が読まれないため、別々に読む
+	const bool fEventsPerChannel = Settings.Read(TEXT("ChannelPanelEventsPerChannel"), &EventsPerChannel);
+	const bool fExpandEvents = Settings.Read(TEXT("ChannelPanelExpandEvents"), &AdditionalEvents);
+	if (fEventsPerChannel || fExpandEvents)
 		SetEventsPerChannel(EventsPerChannel, AdditionalEvents);
 
 	Settings.Read(TEXT("ChannelPanelScrollToCurChannel"), &m_fScrollToCurChannel);
