@@ -533,6 +533,8 @@ INT_PTR CFeaturedEventsSearchDialog::DlgProc(HWND hDlg, UINT uMsg, WPARAM wParam
 				m_SearchSettings.fServiceList =
 					DlgCheckBox_IsChecked(hDlg, IDC_FEATUREDEVENTSSEARCH_USESERVICELIST);
 
+				m_SearchSettings.ServiceList.Clear();
+
 				if (m_SearchSettings.fServiceList) {
 					const HWND hwndList = ::GetDlgItem(hDlg, IDC_FEATUREDEVENTSSEARCH_SERVICELIST);
 					const int ItemCount = ListView_GetItemCount(hwndList);
@@ -552,8 +554,6 @@ INT_PTR CFeaturedEventsSearchDialog::DlgProc(HWND hDlg, UINT uMsg, WPARAM wParam
 							}
 						}
 					}
-				} else {
-					m_SearchSettings.ServiceList.Clear();
 				}
 			}
 			[[fallthrough]];
