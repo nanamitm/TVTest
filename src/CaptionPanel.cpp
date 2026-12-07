@@ -22,6 +22,7 @@
 #include "TVTest.h"
 #include "AppMain.h"
 #include "CaptionPanel.h"
+#include "TTMLCaption.h"
 #include "EpgUtil.h"
 #include "Settings.h"
 #include "DarkMode.h"
@@ -162,6 +163,7 @@ void CCaptionPanel::Reset()
 	if (m_hwndEdit != nullptr)
 		::SetWindowText(m_hwndEdit, TEXT(""));
 	m_DRCSMap.Reset();
+	m_TTMLLanguageCount = 0;
 }
 
 
@@ -178,6 +180,8 @@ void CCaptionPanel::ClearCaptionList()
 		e.NextCaption.clear();
 		e.fClearLast = true;
 		e.fContinue = false;
+		e.fTTMLActive = false;
+		e.B24CountSinceTTML = 0;
 	}
 }
 
@@ -571,7 +575,8 @@ void CCaptionPanel::OnLanguageUpdate(LibISDB::CaptionFilter *pFilter, LibISDB::C
 {
 	BlockLock Lock(m_Lock);
 
-	const int LanguageNum = pFilter->GetLanguageCount();
+	// TTML でしか届いていない言語は残す
+	const int LanguageNum = std::max(pFilter->GetLanguageCount(), static_cast<int>(m_TTMLLanguageCount));
 	const int OldLanguageNum = static_cast<int>(m_LanguageList.size());
 
 	m_LanguageList.resize(LanguageNum);
@@ -581,6 +586,8 @@ void CCaptionPanel::OnLanguageUpdate(LibISDB::CaptionFilter *pFilter, LibISDB::C
 		if (i >= OldLanguageNum) {
 			m_LanguageList[i].fClearLast = true;
 			m_LanguageList[i].fContinue = false;
+			m_LanguageList[i].fTTMLActive = false;
+			m_LanguageList[i].B24CountSinceTTML = 0;
 		}
 	}
 
@@ -609,6 +616,19 @@ void CCaptionPanel::OnCaption(
 			if (pText[i] != '\f')
 				break;
 		}
+
+		if (Lang.fTTMLActive) {
+			// 同じ字幕が TTML で届いているので B24 の字幕は表示しない。
+			// TTML が届かないまま B24 の字幕文が続いた場合は B24 の表示に戻す
+			if (i == Length)
+				return;
+			if (++Lang.B24CountSinceTTML <= MAX_B24_CAPTIONS_WITHOUT_TTML)
+				return;
+			TRACE(TEXT("CCaptionPanel : TTML caption not received, fall back to B24 [{}]\n"), Language);
+			Lang.fTTMLActive = false;
+			Lang.B24CountSinceTTML = 0;
+		}
+
 		if (i == Length) {
 			if (Lang.fClearLast || Lang.fContinue)
 				return;
@@ -669,6 +689,64 @@ void CCaptionPanel::OnCaption(
 			AddNextCaption(Language);
 		}
 	}
+}
+
+
+void CCaptionPanel::OnTTMLCaption(
+	LibISDB::CaptionFilter *pFilter, const LibISDB::CaptionFilter::TTMLCaptionInfo &Info,
+	const uint8_t *pData, size_t DataSize)
+{
+	// TTML 文書(data_type 0)の字幕(component_tag 0x30-0x37)だけを表示する
+	if (Info.DataType != 0 || Info.ComponentTag < 0x30 || Info.ComponentTag > 0x37)
+		return;
+	if (m_hwnd == nullptr || !m_fEnable)
+		return;
+
+	const bool fJapanese =
+		Info.LanguageCode == 0 || Info.LanguageCode == LibISDB::LANGUAGE_CODE_JPN;
+	String Text;
+	if (!TTMLCaption::ExtractText(pData, DataSize, m_fIgnoreSmall && fJapanese, &Text)) {
+		TRACE(TEXT("CCaptionPanel : Failed to parse TTML caption\n"));
+		return;
+	}
+
+	BlockLock Lock(m_Lock);
+
+	// component_tag 0x30 から順に言語の番号とする
+	const BYTE Language = static_cast<BYTE>(Info.ComponentTag - 0x30);
+
+	if (Language >= m_LanguageList.size()) {
+		const size_t OldLanguageNum = m_LanguageList.size();
+		m_LanguageList.resize(Language + 1);
+		for (size_t i = OldLanguageNum; i < m_LanguageList.size(); i++) {
+			LanguageInfo &NewLang = m_LanguageList[i];
+			NewLang.LanguageCode = LibISDB::LANGUAGE_CODE_JPN;
+			NewLang.fClearLast = true;
+			NewLang.fContinue = false;
+			NewLang.fTTMLActive = false;
+			NewLang.B24CountSinceTTML = 0;
+		}
+	}
+	if (m_TTMLLanguageCount <= Language)
+		m_TTMLLanguageCount = Language + 1;
+
+	LanguageInfo &Lang = m_LanguageList[Language];
+
+	if (Info.LanguageCode != 0)
+		Lang.LanguageCode = Info.LanguageCode;
+	Lang.fTTMLActive = true;
+	Lang.B24CountSinceTTML = 0;
+
+	if (Text.empty())
+		return;
+
+	// B24 の字幕の続きが行の途中で残っている場合は改行してから追加する
+	if (!Lang.fClearLast)
+		Lang.NextCaption += TEXT("\r\n");
+	Lang.NextCaption += Text;
+	Lang.fClearLast = true;
+	Lang.fContinue = false;
+	AddNextCaption(Language);
 }
 
 

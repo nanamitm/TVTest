@@ -120,8 +120,12 @@ namespace TVTest
 			DWORD LanguageCode;
 			bool fClearLast;
 			bool fContinue;
+			bool fTTMLActive = false;   // TTML の字幕を表示中(同じ内容の B24 の字幕は表示しない)
+			int B24CountSinceTTML = 0;  // 最後に TTML が届いてからの B24 の字幕文の数
 		};
 		static constexpr size_t MAX_QUEUE_TEXT = 10000;
+		// TTML が届かずに B24 の字幕文がこの数を超えて続いたら B24 の表示に戻す
+		static constexpr int MAX_B24_CAPTIONS_WITHOUT_TTML = 3;
 
 		enum class CharEncoding {
 			UTF16,
@@ -145,6 +149,7 @@ namespace TVTest
 		bool m_fHalfWidthEuroLanguagesOnly = true;
 		BYTE m_CurLanguage = 0;
 		std::vector<LanguageInfo> m_LanguageList;
+		size_t m_TTMLLanguageCount = 0;
 		MutexLock m_Lock;
 		CCaptionDRCSMap m_DRCSMap;
 		CharEncoding m_SaveCharEncoding = CharEncoding::UTF16;
@@ -155,6 +160,9 @@ namespace TVTest
 			LibISDB::CaptionFilter *pFilter, LibISDB::CaptionParser *pParser,
 			uint8_t Language, const LibISDB::CharType *pText,
 			const LibISDB::ARIBStringDecoder::FormatList *pFormatList) override;
+		virtual void OnTTMLCaption(
+			LibISDB::CaptionFilter *pFilter, const LibISDB::CaptionFilter::TTMLCaptionInfo &Info,
+			const uint8_t *pData, size_t DataSize) override;
 
 		void ClearCaptionList();
 		void AppendText(LPCTSTR pszText);
