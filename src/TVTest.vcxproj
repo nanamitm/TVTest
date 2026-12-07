@@ -638,6 +638,7 @@
     <ClCompile Include="TSProcessor.cpp" />
     <ClCompile Include="TSProcessorManager.cpp" />
     <ClCompile Include="TSProcessorOptions.cpp" />
+    <ClCompile Include="TTMLCaption.cpp" />
     <ClCompile Include="TVTest.cpp" />
     <ClCompile Include="AppMain.cpp" />
     <ClCompile Include="UIBase.cpp" />
@@ -787,6 +788,7 @@
     <ClInclude Include="TSProcessor.h" />
     <ClInclude Include="TSProcessorManager.h" />
     <ClInclude Include="TSProcessorOptions.h" />
+    <ClInclude Include="TTMLCaption.h" />
     <ClInclude Include="TVTest.h" />
     <ClInclude Include="AppMain.h" />
     <ClInclude Include="TVTestInterface.h" />
