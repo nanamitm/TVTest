@@ -1671,9 +1671,29 @@ void CAppMain::CEngineEventListener::OnSDTUpdated(LibISDB::AnalyzerFilter *pAnal
 	LibISDB::AnalyzerFilter::SDTServiceList ServiceList;
 	if (pAnalyzer->GetSDTServiceList(&ServiceList)) {
 		const uint16_t NetworkID = pAnalyzer->GetNetworkID();
+
+		auto Is1Seg = [pAnalyzer](uint16_t ServiceID) -> bool {
+			return pAnalyzer->Is1SegService(pAnalyzer->GetServiceIndexByID(ServiceID));
+		};
+
+		// ワンセグのサービスには通常ロゴが運用されないため、
+		// 同じ TS のワンセグ以外のサービス(SID が最も小さいもの)のロゴで代用する
+		uint16_t FallbackServiceID = 0xFFFF;
+		uint16_t FallbackLogoID = LibISDB::AnalyzerFilter::LOGO_ID_INVALID;
+		for (auto const &e : ServiceList) {
+			if (e.LogoID != LibISDB::AnalyzerFilter::LOGO_ID_INVALID
+					&& e.ServiceID <= FallbackServiceID
+					&& !Is1Seg(e.ServiceID)) {
+				FallbackServiceID = e.ServiceID;
+				FallbackLogoID = e.LogoID;
+			}
+		}
+
 		for (auto const &e : ServiceList) {
 			if (e.LogoID != LibISDB::AnalyzerFilter::LOGO_ID_INVALID)
 				m_App.LogoManager.AssociateLogoID(NetworkID, e.ServiceID, e.LogoID);
+			else if (FallbackLogoID != LibISDB::AnalyzerFilter::LOGO_ID_INVALID && Is1Seg(e.ServiceID))
+				m_App.LogoManager.AssociateLogoID(NetworkID, e.ServiceID, FallbackLogoID);
 		}
 	}
 
