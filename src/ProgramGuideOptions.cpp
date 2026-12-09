@@ -1038,22 +1038,22 @@ INT_PTR CProgramGuideOptions::DlgProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARA
 					for (int i = 0; i < Items; i++) {
 						lvi.iItem = i;
 						ListView_GetItem(hwndList, &lvi);
-						pToolList->Add(reinterpret_cast<CProgramGuideTool*>(lvi.lParam));
+						const CProgramGuideTool *pTool = reinterpret_cast<const CProgramGuideTool*>(lvi.lParam);
+						if (pTool != nullptr)
+							pToolList->Add(new CProgramGuideTool(*pTool));
 					}
 				}
 
 				m_fChanged = true;
 			}
 			break;
-
-		case PSN_RESET:
-			DeleteAllTools();
-			break;
 		}
 		break;
 
 	case WM_DESTROY:
 		{
+			DeleteAllTools();
+
 			for (int i = 0; i <= CEpgIcons::ICON_LAST; i++) {
 				const HBITMAP hbm = reinterpret_cast<HBITMAP>(
 					::SendDlgItemMessage(

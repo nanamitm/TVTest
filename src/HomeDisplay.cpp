@@ -1502,13 +1502,13 @@ bool CHomeDisplay::LoadSettings(CSettings &Settings)
 				StringFormat(szKey, TEXT("Category{}_ID"), i);
 				if (Settings.Read(szKey, &ID)) {
 					size_t j;
-					for (j = 0; j < i; j++) {
+					for (j = 0; j < CategoryOrder.size(); j++) {
 						if (CategoryOrder[j]->GetID() == ID)
 							break;
 					}
-					if (j == i) {
-						for (; j < m_CategoryList.size(); j++) {
-							CCategory *pCategory = m_CategoryList[j].get();
+					if (j == CategoryOrder.size()) {
+						for (size_t k = 0; k < m_CategoryList.size(); k++) {
+							CCategory *pCategory = m_CategoryList[k].get();
 							if (pCategory->GetID() == ID) {
 								CategoryOrder.push_back(pCategory);
 								break;

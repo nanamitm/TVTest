@@ -1153,6 +1153,8 @@ LRESULT CProgramListPanel::OnMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
 #endif
 
 	case WM_DESTROY:
+		m_EventInfoPopupManager.Finalize();
+		GetAppClass().FeaturedEvents.RemoveEventHandler(this);
 		m_EpgIcons.Destroy();
 		//m_hwndToolTip = nullptr;
 		return 0;

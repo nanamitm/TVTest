@@ -217,6 +217,7 @@ bool CKeywordSearch::EncodeURL(UINT CodePage, LPCWSTR pszSrc, String *pDst) cons
 							nullptr, &DstLength) == S_OK
 						&& DstLength > 0) {
 					Buffer.resize(DstLength);
+					Mode = 0;
 					if (pConvertINetUnicodeToMultiByte(
 								&Mode, CodePage,
 								SrcString.data(), &SrcLength,
