@@ -78,7 +78,7 @@ struct UpDownInfo
 			const int ButtonWidth = rc.right / 2;
 			DownRect = rc;
 			DownRect.right = DownRect.left + ButtonWidth;
-			UpRect = DownRect;
+			UpRect = rc;
 			UpRect.left = UpRect.right - ButtonWidth;
 			if ((rc.right % 2) != 0)
 				CenterRect = RECT{DownRect.right, rc.top, UpRect.left, rc.bottom};
@@ -914,16 +914,19 @@ LRESULT CBasicDialog::CustomDrawDarkModeButton(NMCUSTOMDRAW *pnmcd)
 					Format |= DT_HIDEPREFIX;
 
 				bool fNoText = false;
+				bool fHasBitmap = false;
 				const HBITMAP hbm = reinterpret_cast<HBITMAP>(::SendMessage(hwnd, BM_GETIMAGE, IMAGE_BITMAP, 0));
-				BITMAP bm;
+				BITMAP bm = {};
 				if (hbm != nullptr) {
 					if (::GetObject(hbm, sizeof(BITMAP), &bm) == sizeof(BITMAP)) {
+						fHasBitmap = true;
 						if ((Style & BS_BITMAP) != 0)
 							fNoText = true;
 					}
 				}
 
 				for (int i = 0; i < (hAnimation != nullptr ? 2 : 1); i++) {
+					RECT rcDraw = rc;
 					HDC hdcDraw;
 					HGDIOBJ hOldFont;
 					bool fDisabledText = fDisabled;
@@ -941,28 +944,28 @@ LRESULT CBasicDialog::CustomDrawDarkModeButton(NMCUSTOMDRAW *pnmcd)
 						hdcDraw = hdc;
 					}
 
-					if (hbm != nullptr) {
+					if (fHasBitmap) {
 						DrawUtil::DrawBitmap(
-							hdcDraw, rc.left, rc.top + ((rc.bottom - rc.top) - bm.bmHeight) / 2,
+							hdcDraw, rcDraw.left, rcDraw.top + ((rcDraw.bottom - rcDraw.top) - bm.bmHeight) / 2,
 							bm.bmWidth, bm.bmHeight, hbm);
-						rc.left += bm.bmWidth + CheckMargin;
+						rcDraw.left += bm.bmWidth + CheckMargin;
 					}
 
 					if (!fNoText && TextLength > 0) {
 						const COLORREF OldTextColor = ::SetTextColor(hdcDraw, fDisabledText ? GetThemeColor(COLOR_GRAYTEXT) : m_TextColor);
 						const COLORREF OldBkColor = ::SetBkColor(hdcDraw, m_FaceColor);
-						::DrawText(hdcDraw, szText, TextLength, &rc, Format);
+						::DrawText(hdcDraw, szText, TextLength, &rcDraw, Format);
 						::SetTextColor(hdcDraw, OldTextColor);
 						::SetBkColor(hdcDraw, OldBkColor);
 					}
 
 					if ((pnmcd->uItemState & CDIS_FOCUS) != 0 && (UIState & UISF_HIDEFOCUS) == 0) {
 						if (!fNoText && TextLength > 0) {
-							RECT rcText = {0, 0, rc.right - rc.left, rc.bottom - rc.top};
+							RECT rcText = {0, 0, rcDraw.right - rcDraw.left, rcDraw.bottom - rcDraw.top};
 							::DrawText(hdcDraw, szText, TextLength, &rcText, Format | DT_CALCRECT);
-							rc.left += rcText.right;
+							rcDraw.left += rcText.right;
 						}
-						const RECT rcFocus = {rc.left - 1, rc.top, std::min(rc.left + 1, rc.right), rc.bottom};
+						const RECT rcFocus = {rcDraw.left - 1, rcDraw.top, std::min(rcDraw.left + 1, rcDraw.right), rcDraw.bottom};
 						::DrawFocusRect(hdcDraw, &rcFocus);
 					}
 
@@ -1202,7 +1205,7 @@ bool CBasicDialog::SetControlDarkTheme(HWND hwnd, bool fDark)
 			&& SetWindowDarkTheme(cbi.hwndList, fDark);
 
 		if (fDropDown)
-			::SendMessage(hwnd, CB_SETEDITSEL, SelStart, SelEnd);
+			::SendMessage(hwnd, CB_SETEDITSEL, 0, MAKELPARAM(SelStart, SelEnd));
 
 		return fOK;
 	}

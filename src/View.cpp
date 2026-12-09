@@ -106,8 +106,15 @@ LRESULT CVideoContainerWindow::OnMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LP
 			if (Renderer != LibISDB::DirectShow::VideoRenderer::RendererType::VMR7
 					&& Renderer != LibISDB::DirectShow::VideoRenderer::RendererType::VMR9)
 				break;
+
+			RECT rc;
+			::GetClientRect(hwnd, &rc);
+			m_pViewer->SetViewSize(rc.right - rc.left, rc.bottom - rc.top);
+			if (m_pDisplayBase != nullptr)
+				m_pDisplayBase->AdjustPosition();
 		}
-		[[fallthrough]];
+		return 0;
+
 	case WM_SIZE:
 		{
 			const int Width = LOWORD(lParam), Height = HIWORD(lParam);
@@ -115,8 +122,7 @@ LRESULT CVideoContainerWindow::OnMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LP
 			m_pViewer->SetViewSize(Width, Height);
 			if (m_pDisplayBase != nullptr)
 				m_pDisplayBase->AdjustPosition();
-			if (uMsg == WM_SIZE
-					&& (Width != m_ClientSize.cx || Height != m_ClientSize.cy)) {
+			if (Width != m_ClientSize.cx || Height != m_ClientSize.cy) {
 				if (m_pEventHandler != nullptr)
 					m_pEventHandler->OnSizeChanged(Width, Height);
 				m_ClientSize.cx = Width;

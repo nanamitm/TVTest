@@ -192,11 +192,17 @@ bool SetListBoxHExtent(HWND hDlg, int ID)
 		if (hdc == nullptr)
 			return false;
 		const HFONT hfontOld = static_cast<HFONT>(SelectObject(hdc, hfont));
+		String Text;
 		for (int i = 0; i < Count; i++) {
-			TCHAR szText[MAX_PATH];
-			SendMessage(hwnd, LB_GETTEXT, i, reinterpret_cast<LPARAM>(szText));
+			const LRESULT Length = SendMessage(hwnd, LB_GETTEXTLEN, i, 0);
+			if (Length <= 0)
+				continue;
+			Text.resize(static_cast<size_t>(Length));
+			const LRESULT Copied = SendMessage(hwnd, LB_GETTEXT, i, reinterpret_cast<LPARAM>(Text.data()));
+			if (Copied <= 0)
+				continue;
 			SIZE sz;
-			GetTextExtentPoint32(hdc, szText, lstrlen(szText), &sz);
+			GetTextExtentPoint32(hdc, Text.data(), static_cast<int>(Copied), &sz);
 			if (sz.cx > MaxWidth)
 				MaxWidth = sz.cx;
 		}
@@ -294,12 +300,12 @@ bool EnableDlgItemsSyncCheckBox(HWND hDlg, int FirstID, int LastID, int CheckBox
 
 BOOL SetDlgItemInt64(HWND hDlg, int ID, ULONGLONG Value, BOOL fSigned)
 {
-	TCHAR szText[20];
+	TCHAR szText[24];
 
 	if (fSigned)
-		UInt64ToString(Value, szText, lengthof(szText));
-	else
 		Int64ToString(static_cast<LONGLONG>(Value), szText, lengthof(szText));
+	else
+		UInt64ToString(Value, szText, lengthof(szText));
 	return SetDlgItemText(hDlg, ID, szText);
 }
 
@@ -316,7 +322,7 @@ bool UpdateDlgItemInt(HWND hDlg, int ID, int Value)
 
 ULONGLONG GetDlgItemInt64(HWND hDlg, int ID, BOOL *pfTranslated, BOOL fSigned)
 {
-	TCHAR szText[20];
+	TCHAR szText[24];
 	ULONGLONG Value;
 
 	if (pfTranslated != nullptr)
