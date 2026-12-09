@@ -1095,7 +1095,7 @@ bool CAppCore::Set1SegMode(bool f1Seg, bool fServiceChange)
 				const LibISDB::AnalyzerFilter *pAnalyzer =
 					m_App.CoreEngine.GetFilter<LibISDB::AnalyzerFilter>();
 
-				if (pAnalyzer->Has1SegService()) {
+				if (pAnalyzer != nullptr && pAnalyzer->Has1SegService()) {
 					WORD ServiceID = LibISDB::SERVICE_ID_INVALID;
 					CChannelInfo ChInfo;
 
@@ -1494,7 +1494,8 @@ void CAppCore::NotifyTSProcessorNetworkChanged(CTSProcessorManager::FilterOpenFl
 {
 	StreamIDInfo StreamID;
 
-	GetCurrentStreamIDInfo(&StreamID);
+	if (!GetCurrentStreamIDInfo(&StreamID))
+		return;
 	m_App.TSProcessorManager.OnNetworkChanged(
 		m_App.CoreEngine.GetDriverFileName(),
 		StreamID.NetworkID,
@@ -1524,7 +1525,7 @@ bool CAppCore::GetVariableStringEventInfo(
 	const LibISDB::AnalyzerFilter *pAnalyzer = m_App.CoreEngine.GetFilter<LibISDB::AnalyzerFilter>();
 
 	LibISDB::DateTime CurTime;
-	if (pAnalyzer != nullptr && !pAnalyzer->GetInterpolatedTOTTime(&CurTime))
+	if (pAnalyzer == nullptr || !pAnalyzer->GetInterpolatedTOTTime(&CurTime))
 		LibISDB::GetCurrentEPGTime(&CurTime);
 	pInfo->TOTTime = CurTime;
 

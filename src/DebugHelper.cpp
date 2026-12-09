@@ -22,6 +22,7 @@
 #include "TVTest.h"
 #include "TVTestVersion.h"
 #include "DebugHelper.h"
+#include <atomic>
 
 
 namespace TVTest
@@ -110,6 +111,14 @@ LONG WINAPI CDebugHelper::ExceptionFilter(EXCEPTION_POINTERS *ExceptionInfo)
 
 #ifdef ENABLE_DEBUG_HELPER
 	if (m_hDbgHelp != nullptr) {
+		static std::atomic<bool> fInFilter{false};
+		if (fInFilter.exchange(true))
+			return EXCEPTION_CONTINUE_SEARCH;
+		struct FilterGuard {
+			std::atomic<bool> &Flag;
+			~FilterGuard() { Flag.store(false); }
+		} Guard{fInFilter};
+
 		static struct {
 			HANDLE hProcess;
 			HANDLE hThread;
@@ -340,14 +349,15 @@ LONG WINAPI CDebugHelper::ExceptionFilter(EXCEPTION_POINTERS *ExceptionInfo)
 				::WriteFile(s.File.hFile, s.szText, s.Length, &s.File.WroteSize, nullptr);
 				if (s.NumModuleEntries > 0) {
 					s.Length = ::wsprintfA(s.szText, "\r\nModules (%d Modules)\r\n", s.NumModuleEntries);
+					::WriteFile(s.File.hFile, s.szText, s.Length, &s.File.WroteSize, nullptr);
 					for (s.i = 0; s.i < s.NumModuleEntries; s.i++) {
-						s.Length += ::wsprintfA(
-							s.szText + s.Length, "%s %p + %08x\r\n",
+						s.Length = ::wsprintfA(
+							s.szText, "%s %p + %08x\r\n",
 							s.ModuleEntries[s.i].szModule,
 							s.ModuleEntries[s.i].modBaseAddr,
 							s.ModuleEntries[s.i].modBaseSize);
+						::WriteFile(s.File.hFile, s.szText, s.Length, &s.File.WroteSize, nullptr);
 					}
-					::WriteFile(s.File.hFile, s.szText, s.Length, &s.File.WroteSize, nullptr);
 				}
 				::CloseHandle(s.File.hFile);
 			}
