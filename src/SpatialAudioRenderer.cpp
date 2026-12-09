@@ -383,9 +383,13 @@ void CSpatialAudioRenderer::Finalize()
 		m_hInitCompleteEvent = nullptr;
 	}
 
-	ClearQueue();
-	m_Queue.clear();
-	m_QueueCapacity = 0;
+	{
+		std::lock_guard<std::mutex> Lock(m_QueueLock);
+		m_QueueRead = 0;
+		m_QueueFrames = 0;
+		m_Queue.clear();
+		m_QueueCapacity = 0;
+	}
 }
 
 
@@ -712,11 +716,25 @@ void CSpatialAudioRenderer::RenderThreadProc()
 	unsigned int WriteErrorCount = 0;
 
 	while (InitOK && !m_Stop) {
-		if (::WaitForSingleObject(m_hBufferEvent, 100) != WAIT_OBJECT_0) {
+		if (!m_Stream) {
+			if (!RecreateStream()) {
+				if (m_Stop)
+					break;
+				WaitForRetry();
+			}
+			TimeoutCount = 0;
+			WriteErrorCount = 0;
+			continue;
+		}
+
+		const DWORD WaitResult = ::WaitForSingleObject(m_hBufferEvent, 100);
+		if (m_Stop)
+			break;
+		if (WaitResult != WAIT_OBJECT_0) {
 			// バッファ完了イベントが来ない状態が続く場合は、デバイスが
 			// 切り替わった等と考えてストリームを作り直す
 			if (++TimeoutCount >= 10) {
-				if (!RecreateStream())
+				if (!RecreateStream() && !m_Stop)
 					WaitForRetry();
 				TimeoutCount = 0;
 			}
@@ -727,7 +745,7 @@ void CSpatialAudioRenderer::RenderThreadProc()
 		UINT32 AvailableObjects = 0;
 		UINT32 Frames = 0;
 		if (FAILED(m_Stream->BeginUpdatingAudioObjects(&AvailableObjects, &Frames))) {
-			if (!RecreateStream())
+			if (!m_Stop && !RecreateStream() && !m_Stop)
 				WaitForRetry();
 			continue;
 		}
@@ -738,7 +756,7 @@ void CSpatialAudioRenderer::RenderThreadProc()
 		if (!m_ObjectsActivated) {
 			if ((AvailableObjects < DYNAMIC_OBJECT_COUNT) || !ActivateObjects()) {
 				m_Stream->EndUpdatingAudioObjects();
-				if (!RecreateStream())
+				if (!m_Stop && !RecreateStream() && !m_Stop)
 					WaitForRetry();
 				continue;
 			}
@@ -774,7 +792,7 @@ void CSpatialAudioRenderer::RenderThreadProc()
 		} else if (++WriteErrorCount >= 3) {
 			// 一時的な書き込み失敗でリセットするとクリック音が出るため、
 			// 連続して失敗した場合だけ作り直す
-			if (!RecreateStream())
+			if (!m_Stop && !RecreateStream() && !m_Stop)
 				WaitForRetry();
 			WriteErrorCount = 0;
 		}
