@@ -240,12 +240,11 @@ INT_PTR CTSProcessorOptions::DlgProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM
 			{
 				UpdateCurSettings();
 
-				for (auto &e : m_SettingsList) {
+				for (const auto &e : m_SettingsList) {
 					const GUID guid = e->m_guid;
-					m_TSProcessorManager.SetTSProcessorSettings(e.release());
+					m_TSProcessorManager.SetTSProcessorSettings(new CTSProcessorManager::CTSProcessorSettings(*e));
 					m_TSProcessorManager.ApplyTSProcessorSettings(guid, false);
 				}
-				m_SettingsList.clear();
 
 				m_fChanged = true;
 			}
