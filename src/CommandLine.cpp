@@ -338,7 +338,7 @@ bool CArgsParser::GetDurationValue(int *pValue) const
 		if (*p == L'-' || (*p >= L'0' && *p <= L'9')) {
 			wchar_t *pEnd;
 			Duration = wcstol(p, &pEnd, 10);
-			if (Duration == LONG_MAX || Duration == LONG_MIN)
+			if (pEnd == p || Duration == LONG_MAX || Duration == LONG_MIN)
 				return false;
 			p = pEnd;
 		} else {

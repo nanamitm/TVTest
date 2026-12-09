@@ -86,8 +86,10 @@ bool CSharedMemory::Create(LPCWSTR pszName, ULONGLONG Size, bool *pfExists)
 		INVALID_HANDLE_VALUE, &SecurityAttributes, PAGE_READWRITE,
 		static_cast<DWORD>(Size >> 32), static_cast<DWORD>(Size & 0xFFFFFFFFULL),
 		pszName);
+	const DWORD LastError = ::GetLastError();
 	if (m_hFileMapping == nullptr) {
-		TRACE(TEXT("CreateFileMapping \"{}\" Error {:x}\n"), pszName, ::GetLastError());
+		TRACE(TEXT("CreateFileMapping \"{}\" Error {:x}\n"), pszName, LastError);
+		Unlock();
 		m_Lock.Close();
 		return false;
 	}
@@ -95,7 +97,7 @@ bool CSharedMemory::Create(LPCWSTR pszName, ULONGLONG Size, bool *pfExists)
 	TRACE(TEXT("File mapping created \"{}\"\n"), pszName);
 
 	if (pfExists != nullptr)
-		*pfExists = ::GetLastError() == ERROR_ALREADY_EXISTS;
+		*pfExists = LastError == ERROR_ALREADY_EXISTS;
 
 	return true;
 }
@@ -111,11 +113,6 @@ bool CSharedMemory::Open(LPCWSTR pszName, DWORD DesiredAccess, bool fInheritHand
 	String LockName;
 	GetLockName(pszName, &LockName);
 	if (!m_Lock.Open(LockName.c_str()))
-		return false;
-
-	CBasicSecurityAttributes SecurityAttributes;
-
-	if (!SecurityAttributes.Initialize())
 		return false;
 
 	m_hFileMapping = ::OpenFileMapping(DesiredAccess, fInheritHandle, pszName);
