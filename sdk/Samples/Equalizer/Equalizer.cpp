@@ -133,7 +133,9 @@ void CBandPass::SetVolume(int Index, double Volume)
 
 void CBandPass::SetPreAmplifier(double Volume)
 {
+	::EnterCriticalSection(&m_Lock);
 	m_PreAmplifier = Volume;
+	::LeaveCriticalSection(&m_Lock);
 }
 
 
@@ -918,6 +920,7 @@ void CEqualizer::Draw(HDC hdc, const RECT &rcPaint)
 	}
 
 	::DeleteObject(hbr);
+	::SelectObject(hdc, hbrOld);
 	::SelectObject(hdc, hpenOld);
 	::DeleteObject(hpen);
 	::SelectObject(hdc, hfontOld);
@@ -1177,7 +1180,10 @@ LRESULT CALLBACK CEqualizer::WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
 			CEqualizer *pThis = GetThis(hwnd);
 
 			// 後始末
-			::DeleteObject(pThis->m_hfont);
+			if (pThis->m_hfont != nullptr) {
+				::DeleteObject(pThis->m_hfont);
+				pThis->m_hfont = nullptr;
+			}
 
 			// ウィンドウ位置保存
 			WINDOWPLACEMENT wp;

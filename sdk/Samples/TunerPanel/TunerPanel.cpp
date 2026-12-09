@@ -992,7 +992,7 @@ void CTunerPanel::Draw(HDC hdc, const RECT &PaintRect)
 	int LogoWidth = LogoHeight * 16 / 9;
 
 	HDC hdcMemory = ::CreateCompatibleDC(hdc);
-	HGDIOBJ hOldBmp = ::GetCurrentObject(hdc, OBJ_BITMAP);
+	HGDIOBJ hOldBmp = ::GetCurrentObject(hdcMemory, OBJ_BITMAP);
 	int OldStretchMode = ::SetStretchBltMode(hdc, STRETCH_HALFTONE);
 
 	TCHAR szCurTuner[MAX_PATH];

@@ -187,6 +187,7 @@ private:
 	std::vector<FrameGroupInfo> m_FrameGroupList;
 	BYTE *m_pDecodeBuffer = nullptr;
 	std::size_t m_DecodeSize = 0;
+	DWORD m_DecodeFormat = 0;
 	HANDLE m_hDecodeThread = nullptr;
 
 	CImageCodec::FormatType m_SaveFormat = CImageCodec::FormatType::JPEG;
@@ -354,6 +355,8 @@ bool CMemoryCapture::Finalize()
 	if (m_hwnd != nullptr)
 		::DestroyWindow(m_hwnd);
 
+	CloseDecodeThread();
+	FreeImages();
 	FreeStreamBuffer();
 
 	m_Decoder.Finalize();
@@ -796,6 +799,7 @@ bool CMemoryCapture::StartCapture(bool fAdd)
 			return false;
 		}
 		m_DecodeSize = m_StreamAvail;
+		m_DecodeFormat = m_StreamFormat;
 
 		std::size_t Size = std::min(m_StreamSize - m_StreamPos, m_StreamAvail);
 		std::memcpy(m_pDecodeBuffer, m_pStreamBuffer + m_StreamPos, Size);
@@ -1217,6 +1221,15 @@ bool CMemoryCapture::GetSaveFileName(
 		::MessageBox(GetOwnerWindow(), TEXT("保存ファイル名を生成できません。"), nullptr, MB_OK | MB_ICONEXCLAMATION);
 		return false;
 	}
+
+	struct VarStringResultGuard {
+		TVTest::CTVTestApp *pApp;
+		LPWSTR pszResult;
+		~VarStringResultGuard() {
+			if (pszResult != nullptr)
+				pApp->MemoryFree(pszResult);
+		}
+	} ResultGuard{m_pApp, Info.pszResult};
 
 	if (::lstrlenW(pszFolder) + 1 + ::lstrlenW(Info.pszResult) + 4 >= MAX_PATH) {
 		::MessageBox(GetOwnerWindow(), TEXT("パスが長すぎます。"), nullptr, MB_OK | MB_ICONEXCLAMATION);
@@ -1820,7 +1833,7 @@ unsigned int __stdcall CMemoryCapture::DecodeThread(void *pParameter)
 
 	pThis->m_Decoder.SetDeinterlaceMethod(pThis->m_Deinterlace);
 
-	if (pThis->m_Decoder.Open(pThis->m_StreamFormat)) {
+	if (pThis->m_Decoder.Open(pThis->m_DecodeFormat)) {
 		pThis->PostNotifyMessage(WM_APP_DECODE_START);
 
 		pThis->m_Decoder.InputStream(pThis->m_pDecodeBuffer, pThis->m_DecodeSize);
@@ -2144,8 +2157,8 @@ INT_PTR CALLBACK CMemoryCapture::SettingsDlgProc(
 
 				// 1MBあたり15フレームとしてメモリ使用量を計算
 				::StringCchPrintf(
-					szText, _countof(szText), TEXT("%u MB"),
-					(Size * (15 * ((1440 * 1080) * 3))) / (1024 * 1024));
+					szText, _countof(szText), TEXT("%llu MB"),
+					(static_cast<ULONGLONG>(Size) * (15ULL * ((1440ULL * 1080ULL) * 3ULL))) / (1024ULL * 1024ULL));
 				::SetDlgItemText(hDlg, IDC_SETTINGS_ESTIMATE_MEMORY_USAGE, szText);
 			}
 			return TRUE;
