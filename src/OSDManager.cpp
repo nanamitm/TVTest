@@ -304,14 +304,16 @@ bool COSDManager::ShowVolumeOSD(int Volume)
 				m_Style.VolumeTextSizeMin, m_Style.VolumeTextSizeMax);
 			lf.lfHeight = -FontSize;
 			lf.lfQuality = NONANTIALIASED_QUALITY;
+			const int ClientWidth = ClientInfo.ClientRect.right - ClientInfo.ClientRect.left;
+			const int ClientHeight = ClientInfo.ClientRect.bottom - ClientInfo.ClientRect.top;
+			if (ClientWidth <= 0 || ClientHeight <= 0)
+				return false;
 			const HFONT hfont = ::CreateFontIndirect(&lf);
 			rcSrc.left +=
-				m_Style.VolumeMargin.Left * (rcSrc.right - rcSrc.left) /
-				(ClientInfo.ClientRect.right - ClientInfo.ClientRect.left);
+				m_Style.VolumeMargin.Left * (rcSrc.right - rcSrc.left) / ClientWidth;
 			rcSrc.top =
 				rcSrc.bottom - FontSize -
-				m_Style.VolumeMargin.Bottom * (rcSrc.bottom - rcSrc.top) /
-				(ClientInfo.ClientRect.bottom - ClientInfo.ClientRect.top);
+				m_Style.VolumeMargin.Bottom * (rcSrc.bottom - rcSrc.top) / ClientHeight;
 			if (pViewer->DrawText(
 						szText,
 						rcSrc.left, rcSrc.top, hfont,
@@ -459,15 +461,21 @@ bool COSDManager::CompositeText(
 	lf.lfQuality = NONANTIALIASED_QUALITY;
 	const HFONT hfont = ::CreateFontIndirect(&lf);
 
-	int Rate, Factor;
+	int Rate = 0, Factor = 0;
 	if (!App.UICore.GetZoomRate(&Rate, &Factor)) {
-		if ((rcClient.right - rcClient.left) / (rcSrc.right - rcSrc.left) <
-				(rcClient.bottom - rcClient.top) / (rcSrc.bottom - rcSrc.top)) {
-			Rate = rcClient.right - rcClient.left;
-			Factor = rcSrc.right - rcSrc.left;
-		} else {
-			Rate = rcClient.bottom - rcClient.top;
-			Factor = rcSrc.bottom - rcSrc.top;
+		const int ClientWidth = rcClient.right - rcClient.left;
+		const int ClientHeight = rcClient.bottom - rcClient.top;
+		const int SrcWidth = rcSrc.right - rcSrc.left;
+		const int SrcHeight = rcSrc.bottom - rcSrc.top;
+		if (SrcWidth > 0 && SrcHeight > 0) {
+			if (static_cast<LONGLONG>(ClientWidth) * SrcHeight <
+					static_cast<LONGLONG>(ClientHeight) * SrcWidth) {
+				Rate = ClientWidth;
+				Factor = SrcWidth;
+			} else {
+				Rate = ClientHeight;
+				Factor = SrcHeight;
+			}
 		}
 	}
 	if (Rate != 0) {

@@ -715,12 +715,14 @@ bool CClockStatusItem::UpdateContent()
 	if (m_fTOT) {
 		const LibISDB::AnalyzerFilter *pAnalyzer =
 			GetAppClass().CoreEngine.GetFilter<LibISDB::AnalyzerFilter>();
-		bool fResult;
+		bool fResult = false;
 
-		if (m_fInterpolateTOT)
-			fResult = pAnalyzer->GetInterpolatedTOTTime(&Time);
-		else
-			fResult = pAnalyzer->GetTOTTime(&Time);
+		if (pAnalyzer != nullptr) {
+			if (m_fInterpolateTOT)
+				fResult = pAnalyzer->GetInterpolatedTOTTime(&Time);
+			else
+				fResult = pAnalyzer->GetTOTTime(&Time);
+		}
 		if (!fResult)
 			Time.Reset();
 	} else {

@@ -294,7 +294,10 @@ bool CPanelForm::SetTabOrder(const int *pOrder, int Count)
 		}
 		if (j == m_WindowList.size())
 			return false;
-		TabOrder.push_back(pOrder[i]);
+		const int Index = static_cast<int>(j);
+		if (std::ranges::find(TabOrder, Index) != TabOrder.end())
+			return false;
+		TabOrder.push_back(Index);
 	}
 
 	m_TabOrder = TabOrder;

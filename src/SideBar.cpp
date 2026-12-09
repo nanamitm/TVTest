@@ -143,6 +143,8 @@ void CSideBar::DeleteAllItems()
 {
 	m_ItemList.clear();
 	m_Tooltip.DeleteAllTools();
+	m_HotItem = -1;
+	m_ClickItem = -1;
 }
 
 

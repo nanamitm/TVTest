@@ -222,7 +222,10 @@ void CVolumeControlItem::OnMouseMove(int x, int y)
 	RECT rc = m_Position;
 	Style::Subtract(&rc, m_pControlPanel->GetItemPadding());
 	Style::Subtract(&rc, m_Style.BarPadding);
-	int Volume = (x - rc.left) * CCoreEngine::MAX_VOLUME / ((rc.right - rc.left) - 1);
+	const int BarWidth = (rc.right - rc.left) - 1;
+	if (BarWidth <= 0)
+		return;
+	int Volume = (x - (rc.left - m_Position.left)) * CCoreEngine::MAX_VOLUME / BarWidth;
 	if (Volume < 0)
 		Volume = 0;
 	else if (Volume > CCoreEngine::MAX_VOLUME)

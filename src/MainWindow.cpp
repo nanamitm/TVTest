@@ -3240,10 +3240,16 @@ bool CMainWindow::OnInitMenuPopup(HMENU hmenu)
 				};
 
 			const int ServiceIndex = m_App.CoreEngine.GetServiceIndex();
+			const CAudioManager::IDType CurAudioID =
+				CAudioManager::MakeID(
+					m_App.CoreEngine.GetAudioStream(),
+					m_App.CoreEngine.GetAudioComponentTag());
 			LibISDB::AnalyzerFilter::EventComponentGroupList GroupList;
 			int Sel = -1;
 
-			const bool fGotGroupList = pAnalyzer->GetEventComponentGroupList(ServiceIndex, &GroupList);
+			const bool fGotGroupList =
+				pAnalyzer != nullptr
+				&& pAnalyzer->GetEventComponentGroupList(ServiceIndex, &GroupList);
 			if (fGotGroupList
 					&& !GroupList.empty()) {
 				// マルチビューTV
@@ -3284,23 +3290,26 @@ bool CMainWindow::OnInitMenuPopup(HMENU hmenu)
 										szText + Length, lengthof(szText) - Length,
 										TEXT(": {}"), szAudio);
 									Menu.Append(CM_AUDIO_FIRST + AudioIndex, szText);
-									AudioInfo.ID = CAudioManager::ID_INVALID;
 
-									if (AudioInfo.IsDualMono()) {
-										if (CurDualMonoMode == LibISDB::DirectShow::AudioDecoderFilter::DualMonoMode::Main) {
-											if (AudioInfo.DualMono == CAudioManager::DualMonoMode::Main)
-												Sel = AudioIndex;
-										} else if (CurDualMonoMode == LibISDB::DirectShow::AudioDecoderFilter::DualMonoMode::Sub) {
-											if (AudioInfo.DualMono == CAudioManager::DualMonoMode::Sub)
-												Sel = AudioIndex;
+									if (AudioInfo.ID == CurAudioID) {
+										if (AudioInfo.IsDualMono()) {
+											if (CurDualMonoMode == LibISDB::DirectShow::AudioDecoderFilter::DualMonoMode::Main) {
+												if (AudioInfo.DualMono == CAudioManager::DualMonoMode::Main)
+													Sel = AudioIndex;
+											} else if (CurDualMonoMode == LibISDB::DirectShow::AudioDecoderFilter::DualMonoMode::Sub) {
+												if (AudioInfo.DualMono == CAudioManager::DualMonoMode::Sub)
+													Sel = AudioIndex;
+											} else {
+												if (AudioInfo.DualMono == CAudioManager::DualMonoMode::Both)
+													Sel = AudioIndex;
+											}
+											fDualMono = true;
 										} else {
-											if (AudioInfo.DualMono == CAudioManager::DualMonoMode::Both)
-												Sel = AudioIndex;
+											Sel = AudioIndex;
 										}
-										fDualMono = true;
-									} else {
-										Sel = AudioIndex;
 									}
+
+									AudioInfo.ID = CAudioManager::ID_INVALID;
 								}
 							}
 						}
@@ -3311,10 +3320,6 @@ bool CMainWindow::OnInitMenuPopup(HMENU hmenu)
 				}
 			}
 
-			const CAudioManager::IDType CurAudioID =
-				CAudioManager::MakeID(
-					m_App.CoreEngine.GetAudioStream(),
-					m_App.CoreEngine.GetAudioComponentTag());
 			int StreamNumber = -1;
 
 			for (int i = 0; i < static_cast<int>(AudioList.size()) && i <= CM_AUDIO_LAST - CM_AUDIO_FIRST; i++) {
@@ -3365,7 +3370,7 @@ bool CMainWindow::OnInitMenuPopup(HMENU hmenu)
 
 		if (!fDualMono) {
 			const LibISDB::ViewerFilter *pViewer = m_App.CoreEngine.GetFilter<LibISDB::ViewerFilter>();
-			const int Channels = pViewer->GetAudioChannelCount();
+			const int Channels = pViewer != nullptr ? pViewer->GetAudioChannelCount() : 0;
 
 			if (Channels == LibISDB::ViewerFilter::AudioChannelCount_DualMono) {
 				if (Menu.GetItemCount() > 0)
@@ -3425,7 +3430,8 @@ bool CMainWindow::OnInitMenuPopup(HMENU hmenu)
 		const int ServiceIndex = m_App.CoreEngine.GetServiceIndex();
 		LibISDB::AnalyzerFilter::EventComponentGroupList GroupList;
 
-		if (pAnalyzer->GetEventComponentGroupList(ServiceIndex, &GroupList)
+		if (pAnalyzer != nullptr
+				&& pAnalyzer->GetEventComponentGroupList(ServiceIndex, &GroupList)
 				&& !GroupList.empty()) {
 			// マルチビューTV
 			const int NumGroup = static_cast<int>(GroupList.size());
@@ -3472,7 +3478,8 @@ bool CMainWindow::OnInitMenuPopup(HMENU hmenu)
 
 			LibISDB::AnalyzerFilter::ESInfoList EsList;
 
-			if (pAnalyzer->GetVideoESList(ServiceIndex, &EsList)
+			if (pAnalyzer != nullptr
+					&& pAnalyzer->GetVideoESList(ServiceIndex, &EsList)
 					&& !EsList.empty()) {
 				Menu.AppendSeparator();
 
@@ -3528,7 +3535,8 @@ bool CMainWindow::OnInitMenuPopup(HMENU hmenu)
 		} else {
 			LibISDB::AnalyzerFilter::ESInfoList EsList;
 
-			if (pAnalyzer->GetVideoESList(ServiceIndex, &EsList)
+			if (pAnalyzer != nullptr
+					&& pAnalyzer->GetVideoESList(ServiceIndex, &EsList)
 					&& !EsList.empty()) {
 				for (int i = 0; i < static_cast<int>(EsList.size()) && CM_VIDEOSTREAM_FIRST + i <= CM_VIDEOSTREAM_LAST; i++) {
 					TCHAR szText[64];
@@ -4400,6 +4408,8 @@ void CMainWindow::OnMouseWheel(WPARAM wParam, LPARAM lParam, bool fHorz)
 bool CMainWindow::EnableViewer(bool fEnable)
 {
 	const LibISDB::ViewerFilter *pViewer = m_App.CoreEngine.GetFilter<LibISDB::ViewerFilter>();
+	if (pViewer == nullptr)
+		return false;
 
 	if (fEnable) {
 		bool fInit;

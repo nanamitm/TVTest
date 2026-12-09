@@ -63,7 +63,7 @@ bool ChooseFontNoSize(HWND hwndOwner, LOGFONT *plf)
 	lf.lfWidth = 0;
 	lf.lfHeight = -PointsToPixels(12);
 
-	CHOOSEFONT cf;
+	CHOOSEFONT cf = {};
 	cf.lStructSize = sizeof(CHOOSEFONT);
 	cf.hwndOwner = hwndOwner;
 	cf.lpLogFont = &lf;
