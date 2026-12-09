@@ -576,14 +576,21 @@ void CCaptionPanel::OnLanguageUpdate(LibISDB::CaptionFilter *pFilter, LibISDB::C
 	BlockLock Lock(m_Lock);
 
 	// TTML でしか届いていない言語は残す
-	const int LanguageNum = std::max(pFilter->GetLanguageCount(), static_cast<int>(m_TTMLLanguageCount));
+	const int FilterLanguageCount = pFilter->GetLanguageCount();
+	const int LanguageNum = std::max(FilterLanguageCount, static_cast<int>(m_TTMLLanguageCount));
 	const int OldLanguageNum = static_cast<int>(m_LanguageList.size());
 
 	m_LanguageList.resize(LanguageNum);
 
 	for (int i = 0; i < LanguageNum; i++) {
-		m_LanguageList[i].LanguageCode = pFilter->GetLanguageCode(i);
+		if (i < FilterLanguageCount) {
+			const DWORD Code = pFilter->GetLanguageCode(i);
+			if (Code != 0 || !m_LanguageList[i].fTTMLActive)
+				m_LanguageList[i].LanguageCode = Code;
+		}
 		if (i >= OldLanguageNum) {
+			if (i >= FilterLanguageCount)
+				m_LanguageList[i].LanguageCode = 0;
 			m_LanguageList[i].fClearLast = true;
 			m_LanguageList[i].fContinue = false;
 			m_LanguageList[i].fTTMLActive = false;
@@ -699,18 +706,27 @@ void CCaptionPanel::OnTTMLCaption(
 	// TTML 文書(data_type 0)の字幕(component_tag 0x30-0x37)だけを表示する
 	if (Info.DataType != 0 || Info.ComponentTag < 0x30 || Info.ComponentTag > 0x37)
 		return;
-	if (m_hwnd == nullptr || !m_fEnable)
-		return;
+
+	bool fIgnoreSmall;
+	{
+		BlockLock Lock(m_Lock);
+		if (m_hwnd == nullptr || !m_fEnable)
+			return;
+		fIgnoreSmall = m_fIgnoreSmall;
+	}
 
 	const bool fJapanese =
 		Info.LanguageCode == 0 || Info.LanguageCode == LibISDB::LANGUAGE_CODE_JPN;
 	String Text;
-	if (!TTMLCaption::ExtractText(pData, DataSize, m_fIgnoreSmall && fJapanese, &Text)) {
+	if (!TTMLCaption::ExtractText(pData, DataSize, fIgnoreSmall && fJapanese, &Text)) {
 		TRACE(TEXT("CCaptionPanel : Failed to parse TTML caption\n"));
 		return;
 	}
 
 	BlockLock Lock(m_Lock);
+
+	if (m_hwnd == nullptr || !m_fEnable)
+		return;
 
 	// component_tag 0x30 から順に言語の番号とする
 	const BYTE Language = static_cast<BYTE>(Info.ComponentTag - 0x30);
