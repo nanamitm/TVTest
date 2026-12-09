@@ -713,6 +713,7 @@ UINT CPlugin::m_MessageCode = 0;
 
 std::vector<CPlugin::CAudioStreamCallbackInfo> CPlugin::m_AudioStreamCallbackList;
 MutexLock CPlugin::m_AudioStreamLock;
+MutexLock CPlugin::m_AudioCallbackRegisterLock;
 CPlugin::CAudioSampleCallback CPlugin::m_AudioSampleCallback;
 std::vector<CPlugin::CVideoStreamCallbackInfo> CPlugin::m_VideoStreamCallbackList;
 CPlugin::CVideoStreamCallback CPlugin::m_VideoStreamCallback;
@@ -1723,21 +1724,17 @@ LRESULT CPlugin::OnCallback(PluginParam *pParam, MessageCode Message, LPARAM lPa
 			if (pViewer == nullptr)
 				return FALSE;
 
-			BlockLock Lock(m_AudioStreamLock);
-			if (pCallback != nullptr) {
-				if (m_AudioStreamCallbackList.empty()) {
-					pViewer->SetAudioSampleCallback(&m_AudioSampleCallback);
-				} else {
-					for (std::vector<CAudioStreamCallbackInfo>::iterator i = m_AudioStreamCallbackList.begin();
-							i != m_AudioStreamCallbackList.end(); i++) {
-						if (i->m_pPlugin == this) {
-							m_AudioStreamCallbackList.erase(i);
-							break;
-						}
-					}
-				}
-				m_AudioStreamCallbackList.emplace_back(this, pCallback, reinterpret_cast<void*>(lParam2));
-			} else {
+			// 登録・解除の操作同士はこのロックで直列化する。
+			// m_AudioStreamLock を持ったまま SetAudioSampleCallback() を呼ぶと、
+			// デコーダのロックを持ったまま OnSamples() で m_AudioStreamLock を待つ
+			// 音声スレッドとデッドロックするため、リストの更新だけをその中で行う。
+			BlockLock RegisterLock(m_AudioCallbackRegisterLock);
+			bool fWasEmpty, fIsEmpty;
+
+			{
+				BlockLock Lock(m_AudioStreamLock);
+
+				fWasEmpty = m_AudioStreamCallbackList.empty();
 				bool fFound = false;
 				for (std::vector<CAudioStreamCallbackInfo>::iterator i = m_AudioStreamCallbackList.begin();
 						i != m_AudioStreamCallbackList.end(); i++) {
@@ -1747,11 +1744,17 @@ LRESULT CPlugin::OnCallback(PluginParam *pParam, MessageCode Message, LPARAM lPa
 						break;
 					}
 				}
-				if (!fFound)
+				if (pCallback != nullptr)
+					m_AudioStreamCallbackList.emplace_back(this, pCallback, reinterpret_cast<void*>(lParam2));
+				else if (!fFound)
 					return FALSE;
-				if (m_AudioStreamCallbackList.empty())
-					pViewer->SetAudioSampleCallback(nullptr);
+				fIsEmpty = m_AudioStreamCallbackList.empty();
 			}
+
+			if (fWasEmpty && !fIsEmpty)
+				pViewer->SetAudioSampleCallback(&m_AudioSampleCallback);
+			else if (!fWasEmpty && fIsEmpty)
+				pViewer->SetAudioSampleCallback(nullptr);
 		}
 		return TRUE;
 
