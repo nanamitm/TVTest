@@ -364,6 +364,9 @@ HGLOBAL ResizeImage(
 	const BITMAPINFOHEADER &bmih = pbmi->bmiHeader;
 
 	if (bmih.biSize < sizeof(BITMAPINFOHEADER)
+			|| bmih.biWidth <= 0
+			|| bmih.biHeight == 0
+			|| bmih.biHeight == INT_MIN
 			|| (bmih.biBitCount != 24 && bmih.biBitCount != 32)
 			|| bmih.biCompression != BI_RGB)
 		return nullptr;
@@ -405,6 +408,7 @@ HGLOBAL ResizeImage(
 	pbmihDst->biWidth = Width;
 	pbmihDst->biHeight = bmih.biHeight > 0 ? Height : -Height;
 	pbmihDst->biBitCount = BitsPerPixel;
+	pbmihDst->biSizeImage = 0;
 
 	const std::size_t SrcRowBytes = DIB_ROW_BYTES(bmih.biWidth, bmih.biBitCount);
 	const BYTE *pSrc = static_cast<const BYTE*>(pBits) +

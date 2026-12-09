@@ -202,7 +202,7 @@ bool CDirectWriteFont::Create(CDirectWriteRenderer &Renderer, const LOGFONT &lf)
 
 	pFactory->Release();
 
-	return true;
+	return SUCCEEDED(hr);
 }
 
 
@@ -266,7 +266,7 @@ bool CDirectWriteBrush::Create(CDirectWriteRenderer &Renderer, BYTE Red, BYTE Gr
 
 	pRenderTarget->Release();
 
-	return true;
+	return SUCCEEDED(hr);
 }
 
 

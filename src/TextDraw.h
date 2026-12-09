@@ -67,6 +67,7 @@ namespace TVTest
 		};
 
 		CTextDraw() = default;
+		~CTextDraw();
 
 		CTextDraw(const CTextDraw &) = delete;
 		CTextDraw &operator=(const CTextDraw &) = delete;
@@ -91,6 +92,7 @@ namespace TVTest
 		CTextDrawEngine *m_pEngine = nullptr;
 		std::unique_ptr<CTextDrawEngine> m_DefaultEngine;
 		Flag m_Flags = Flag::None;
+		HFONT m_hfontOwned = nullptr;
 		std::vector<WCHAR> m_StringBuffer;
 
 		int GetLineLength(LPCWSTR pszText);
