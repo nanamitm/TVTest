@@ -55,6 +55,7 @@ namespace TVTest
 			LPCWSTR pszKeyword,
 			LPCWSTR pszValue, IGetVariable *pGetVariable,
 			LPCWSTR pszDescription, VariableFlag Flags = VariableFlag::None);
+		void UnregisterVariable(IGetVariable *pGetVariable);
 		bool GetVariable(LPCWSTR pszKeyword, String *pValue) const;
 		bool GetPreferredVariable(LPCWSTR pszKeyword, String *pValue) const;
 		bool GetVariableList(std::vector<VariableInfo> *pList) const;

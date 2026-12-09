@@ -57,6 +57,21 @@ bool CVariableManager::RegisterVariable(
 }
 
 
+void CVariableManager::UnregisterVariable(IGetVariable *pGetVariable)
+{
+	if (pGetVariable == nullptr)
+		return;
+
+	for (auto it = m_VariableList.begin(); it != m_VariableList.end(); ) {
+		if (it->pGetVariable == pGetVariable) {
+			it = m_VariableList.erase(it);
+		} else {
+			++it;
+		}
+	}
+}
+
+
 bool CVariableManager::GetVariable(LPCWSTR pszKeyword, String *pValue) const
 {
 	if (IsStringEmpty(pszKeyword) || pValue == nullptr)

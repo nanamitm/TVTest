@@ -316,6 +316,7 @@ namespace TVTest
 			}
 		};
 		static MutexLock m_AudioStreamLock;
+		static MutexLock m_AudioCallbackRegisterLock;
 		static std::vector<CAudioStreamCallbackInfo> m_AudioStreamCallbackList;
 
 		class CVideoStreamCallbackInfo

@@ -713,6 +713,7 @@ UINT CPlugin::m_MessageCode = 0;
 
 std::vector<CPlugin::CAudioStreamCallbackInfo> CPlugin::m_AudioStreamCallbackList;
 MutexLock CPlugin::m_AudioStreamLock;
+MutexLock CPlugin::m_AudioCallbackRegisterLock;
 CPlugin::CAudioSampleCallback CPlugin::m_AudioSampleCallback;
 std::vector<CPlugin::CVideoStreamCallbackInfo> CPlugin::m_VideoStreamCallbackList;
 CPlugin::CVideoStreamCallback CPlugin::m_VideoStreamCallback;
@@ -855,6 +856,8 @@ void CPlugin::Free()
 
 	m_CommandList.clear();
 	m_ProgramGuideCommandList.clear();
+
+	App.VariableManager.UnregisterVariable(&m_GetVariable);
 
 	for (const auto &e : m_ControllerList)
 		App.ControllerManager.DeleteController(e.c_str());
@@ -1721,22 +1724,17 @@ LRESULT CPlugin::OnCallback(PluginParam *pParam, MessageCode Message, LPARAM lPa
 			if (pViewer == nullptr)
 				return FALSE;
 
-			m_AudioStreamLock.Lock();
-			if (pCallback != nullptr) {
-				if (m_AudioStreamCallbackList.empty()) {
-					pViewer->SetAudioSampleCallback(&m_AudioSampleCallback);
-				} else {
-					for (std::vector<CAudioStreamCallbackInfo>::iterator i = m_AudioStreamCallbackList.begin();
-							i != m_AudioStreamCallbackList.end(); i++) {
-						if (i->m_pPlugin == this) {
-							m_AudioStreamCallbackList.erase(i);
-							break;
-						}
-					}
-				}
-				m_AudioStreamCallbackList.emplace_back(this, pCallback, reinterpret_cast<void*>(lParam2));
-				m_AudioStreamLock.Unlock();
-			} else {
+			// 登録・解除の操作同士はこのロックで直列化する。
+			// m_AudioStreamLock を持ったまま SetAudioSampleCallback() を呼ぶと、
+			// デコーダのロックを持ったまま OnSamples() で m_AudioStreamLock を待つ
+			// 音声スレッドとデッドロックするため、リストの更新だけをその中で行う。
+			BlockLock RegisterLock(m_AudioCallbackRegisterLock);
+			bool fWasEmpty, fIsEmpty;
+
+			{
+				BlockLock Lock(m_AudioStreamLock);
+
+				fWasEmpty = m_AudioStreamCallbackList.empty();
 				bool fFound = false;
 				for (std::vector<CAudioStreamCallbackInfo>::iterator i = m_AudioStreamCallbackList.begin();
 						i != m_AudioStreamCallbackList.end(); i++) {
@@ -1746,12 +1744,17 @@ LRESULT CPlugin::OnCallback(PluginParam *pParam, MessageCode Message, LPARAM lPa
 						break;
 					}
 				}
-				m_AudioStreamLock.Unlock();
-				if (!fFound)
+				if (pCallback != nullptr)
+					m_AudioStreamCallbackList.emplace_back(this, pCallback, reinterpret_cast<void*>(lParam2));
+				else if (!fFound)
 					return FALSE;
-				if (m_AudioStreamCallbackList.empty())
-					pViewer->SetAudioSampleCallback(nullptr);
+				fIsEmpty = m_AudioStreamCallbackList.empty();
 			}
+
+			if (fWasEmpty && !fIsEmpty)
+				pViewer->SetAudioSampleCallback(&m_AudioSampleCallback);
+			else if (!fWasEmpty && fIsEmpty)
+				pViewer->SetAudioSampleCallback(nullptr);
 		}
 		return TRUE;
 
@@ -2811,13 +2814,8 @@ LRESULT CPlugin::OnCallback(PluginParam *pParam, MessageCode Message, LPARAM lPa
 						break;
 
 					case CEpgOptions::EpgTimeMode::Local:
-						{
-							LibISDB::DateTime From, To;
-							From.FromSYSTEMTIME(stFrom);
-							if (!LibISDB::EPGTimeToLocalTime(From, &To))
-								return FALSE;
-							stTo = To.ToSYSTEMTIME();
-						}
+						if (!::SystemTimeToTzSpecificLocalTime(nullptr, &stFrom, &stTo))
+							return FALSE;
 						break;
 
 					case CEpgOptions::EpgTimeMode::UTC:
@@ -3348,12 +3346,12 @@ LRESULT CPlugin::OnPluginMessage(WPARAM wParam, LPARAM lParam)
 			const LibISDB::AnalyzerFilter *pAnalyzer =
 				GetAppClass().CoreEngine.GetFilter<LibISDB::AnalyzerFilter>();
 			LibISDB::String Name;
-			if (pAnalyzer->GetNetworkName(&Name)) {
+			if (pAnalyzer != nullptr && pAnalyzer->GetNetworkName(&Name)) {
 				StringCopy(pChannelInfo->szNetworkName, Name.c_str());
 			} else {
 				pChannelInfo->szNetworkName[0] = '\0';
 			}
-			if (pAnalyzer->GetTSName(&Name)) {
+			if (pAnalyzer != nullptr && pAnalyzer->GetTSName(&Name)) {
 				StringCopy(pChannelInfo->szTransportStreamName, Name.c_str());
 			} else {
 				pChannelInfo->szTransportStreamName[0] = '\0';
@@ -4112,6 +4110,8 @@ LRESULT CPlugin::OnPluginMessage(WPARAM wParam, LPARAM lParam)
 				SelectInfo.ID = CAudioManager::MakeID(0, pInfo->ComponentTag);
 			} else {
 				const LibISDB::AnalyzerFilter *pAnalyzer = App.CoreEngine.GetFilter<LibISDB::AnalyzerFilter>();
+				if (pAnalyzer == nullptr)
+					return FALSE;
 				const uint8_t ComponentTag = pAnalyzer->GetAudioComponentTag(App.CoreEngine.GetServiceIndex(), pInfo->Index);
 				if (ComponentTag == LibISDB::COMPONENT_TAG_INVALID)
 					return FALSE;
@@ -4157,6 +4157,8 @@ LRESULT CPlugin::OnPluginMessage(WPARAM wParam, LPARAM lParam)
 
 			const CAppMain &App = GetAppClass();
 			const LibISDB::AnalyzerFilter *pAnalyzer = App.CoreEngine.GetFilter<LibISDB::AnalyzerFilter>();
+			if (pAnalyzer == nullptr)
+				return FALSE;
 
 			pInfo->Index = App.UICore.GetAudioStream();
 			pInfo->ComponentTag = pAnalyzer->GetAudioComponentTag(App.CoreEngine.GetServiceIndex(), pInfo->Index);
