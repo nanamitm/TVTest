@@ -876,7 +876,11 @@ public:
 
 	bool IsRunning() const { return m_hSendThread != nullptr; }
 
-	void SetEventHandler(CEventHandler *pEventHandler) { m_pEventHandler = pEventHandler; }
+	void SetEventHandler(CEventHandler *pEventHandler)
+	{
+		std::lock_guard<std::mutex> Lock(m_EventHandlerLock);
+		m_pEventHandler = pEventHandler;
+	}
 
 	void RequestSend()
 	{
@@ -941,7 +945,7 @@ private:
 
 		// ローカルの EpgData を読み終えるのを待つ。
 		// 待たずに比較すると、既に持っている番組情報をサーバから取り直してしまう。
-		GetAppClass().EpgOptions.WaitEpgFileLoad(60 * 1000);
+		GetAppClass().EpgOptions.WaitEpgFileLoad(60 * 1000, m_hStopEvent);
 
 		// 番組表で局名とチャンネル順を表示できるよう、起動時の一覧を送る。
 		if (!IsStopped())
@@ -1542,8 +1546,11 @@ private:
 					| LibISDB::EPGDatabase::MergeFlag::MergeBasicExtended))
 			return false;
 
-		if (m_pEventHandler != nullptr)
-			m_pEventHandler->OnServiceMerged(NetworkID, TransportStreamID, ServiceID);
+		{
+			std::lock_guard<std::mutex> Lock(m_EventHandlerLock);
+			if (m_pEventHandler != nullptr)
+				m_pEventHandler->OnServiceMerged(NetworkID, TransportStreamID, ServiceID);
+		}
 
 		SetKnownETag(NetworkID, TransportStreamID, ServiceID, Response.ETag);
 
@@ -1702,6 +1709,7 @@ private:
 	SyncSettings m_Settings;
 	std::string m_ServiceMetadata;
 	std::vector<LogoImage> m_Logos;
+	mutable std::mutex m_EventHandlerLock;
 	CEventHandler *m_pEventHandler = nullptr;
 	String m_CommonHeaders;
 	CHttpClient m_SendClient;
@@ -1741,18 +1749,17 @@ bool CEpgSyncClient::Open(LibISDB::EPGDatabase *pEPGDatabase, const SyncSettings
 	if (!Settings.IsValid())
 		return false;
 
-	m_Settings = Settings;
-
 	std::vector<LogoImage> Logos;
 	std::string ServiceMetadata = BuildServiceMetadata(&Logos);
 
 	auto Impl = std::make_unique<CImpl>(
-		pEPGDatabase, m_Settings, std::move(ServiceMetadata), std::move(Logos),
+		pEPGDatabase, Settings, std::move(ServiceMetadata), std::move(Logos),
 		m_pEventHandler);
 
 	if (!Impl->Start())
 		return false;
 
+	m_Settings = Settings;
 	m_Impl = std::move(Impl);
 
 	return true;
@@ -1765,6 +1772,7 @@ void CEpgSyncClient::Close()
 		m_Impl->Stop();
 		m_Impl.reset();
 	}
+	m_Settings = SyncSettings();
 }
 
 

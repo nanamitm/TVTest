@@ -28,6 +28,7 @@
 #include "EpgDataStore.h"
 #include "EpgDataLoader.h"
 #include "EpgSyncClient.h"
+#include <mutex>
 #include "Style.h"
 
 
@@ -91,7 +92,7 @@ namespace TVTest
 			EpgFileLoadFlag Flags = EpgFileLoadFlag::AllData);
 		bool IsEpgFileLoading() const;
 		bool IsEpgDataLoading() const;
-		bool WaitEpgFileLoad(DWORD Timeout = INFINITE);
+		bool WaitEpgFileLoad(DWORD Timeout = INFINITE, HANDLE hAbortEvent = nullptr);
 		bool SaveEpgFile(LibISDB::EPGDatabase *pEPGDatabase);
 
 		EpgTimeMode GetEpgTimeMode() const { return m_EpgTimeMode; }
@@ -117,7 +118,7 @@ namespace TVTest
 				CEpgFileLoadEventHandler *pEventHandler);
 			bool IsLoading();
 			bool IsEpgDataLoading();
-			bool WaitLoading(DWORD Timeout = INFINITE);
+			bool WaitLoading(DWORD Timeout = INFINITE, HANDLE hAbortEvent = nullptr);
 			void AbortEdcbDataLoading();
 
 		private:
@@ -166,7 +167,8 @@ namespace TVTest
 		bool m_fSaveLogoFile = true;
 		CFilePath m_LogoFileName{TEXT("LogoData")};
 
-		std::unique_ptr<CEpgFileLoader> m_EpgFileLoader;
+		mutable std::mutex m_LoaderLock;
+		std::shared_ptr<CEpgFileLoader> m_EpgFileLoader;
 		CEpgDataStore m_EpgDataStore;
 		std::unique_ptr<CEpgDataLoader> m_EpgDataLoader;
 
