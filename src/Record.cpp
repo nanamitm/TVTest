@@ -672,8 +672,8 @@ bool CRecordManager::QueryStart(int Offset) const
 			ULONGLONG Span = TickTimeSpan(m_ReserveTime.GetTickTime(), Util::GetTickCount());
 
 			if (Offset != 0) {
-				if (static_cast<LONGLONG>(Offset) <= -static_cast<LONGLONG>(Span))
-					return true;
+				if (Offset < 0 && static_cast<ULONGLONG>(-static_cast<LONGLONG>(Offset)) >= Span)
+					return false;
 				Span += Offset;
 			}
 			if (Span >= m_StartTimeSpec.Time.Duration)
@@ -707,8 +707,8 @@ bool CRecordManager::QueryStop(int Offset) const
 
 			Span = TickTimeSpan(m_RecordTask.GetStartTime(), Util::GetTickCount());
 			if (Offset != 0) {
-				if (static_cast<LONGLONG>(Offset) <= -static_cast<LONGLONG>(Span))
-					return true;
+				if (Offset < 0 && static_cast<ULONGLONG>(-static_cast<LONGLONG>(Offset)) >= Span)
+					return false;
 				Span += Offset;
 			}
 			if (Span >= m_StopTimeSpec.Time.Duration)
@@ -897,7 +897,7 @@ INT_PTR CRecordManager::CRecordSettingsDialog::DlgProc(HWND hDlg, UINT uMsg, WPA
 					::SystemTimeToTzSpecificLocalTime(
 						nullptr, &m_pRecManager->m_StartTimeSpec.Time.DateTime, &stStart);
 					::GetSystemTime(&st);
-					const LONGLONG Diff = DiffSystemTime(&m_pRecManager->m_StartTimeSpec.Time.DateTime, &st);
+					const LONGLONG Diff = DiffSystemTime(&st, &m_pRecManager->m_StartTimeSpec.Time.DateTime);
 					if (Diff > 0) {
 						Delay = static_cast<DWORD>(Diff);
 					} else {

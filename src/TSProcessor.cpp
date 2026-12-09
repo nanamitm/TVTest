@@ -330,7 +330,7 @@ bool CTSProcessor::GetModuleList(std::vector<String> *pList) const
 
 	BSTR bstrName;
 	while (pEnumModule->Next(&bstrName) == S_OK) {
-		pList->emplace_back(bstrName);
+		pList->emplace_back(bstrName != nullptr ? bstrName : L"");
 		::SysFreeString(bstrName);
 	}
 
@@ -401,8 +401,8 @@ bool CTSProcessor::GetModuleInfo(FilterModuleInfo *pInfo) const
 		Interface::FilterModuleInfo Info;
 
 		if (SUCCEEDED(m_pFilterModule->GetModuleInfo(&Info))) {
-			pInfo->Name = Info.Name;
-			pInfo->Version = Info.Version;
+			StringUtility::Assign(pInfo->Name, Info.Name);
+			StringUtility::Assign(pInfo->Version, Info.Version);
 			::SysFreeString(Info.Name);
 			::SysFreeString(Info.Version);
 			return true;
@@ -458,8 +458,8 @@ bool CTSProcessor::GetModuleInfo(LPCWSTR pszModule, ModuleInfo *pInfo) const
 
 					Info.DeviceID = DeviceInfo.DeviceID;
 					Info.Flags = DeviceInfo.Flags;
-					Info.Name = DeviceInfo.Name;
-					Info.Text = DeviceInfo.Text;
+					StringUtility::Assign(Info.Name, DeviceInfo.Name);
+					StringUtility::Assign(Info.Text, DeviceInfo.Text);
 					::SysFreeString(DeviceInfo.Name);
 					::SysFreeString(DeviceInfo.Text);
 
@@ -471,7 +471,7 @@ bool CTSProcessor::GetModuleInfo(LPCWSTR pszModule, ModuleInfo *pInfo) const
 							hr = pDevice->GetFilterName(j, &Name);
 							if (FAILED(hr))
 								break;
-							Info.FilterList.emplace_back(Name);
+							Info.FilterList.emplace_back(Name != nullptr ? Name : L"");
 							::SysFreeString(Name);
 						}
 					}
@@ -524,8 +524,8 @@ bool CTSProcessor::GetDeviceInfo(int Device, FilterDeviceInfo *pInfo) const
 			if (SUCCEEDED(hr)) {
 				pInfo->DeviceID = Info.DeviceID;
 				pInfo->Flags = Info.Flags;
-				pInfo->Name = Info.Name;
-				pInfo->Text = Info.Text;
+				StringUtility::Assign(pInfo->Name, Info.Name);
+				StringUtility::Assign(pInfo->Text, Info.Text);
 				::SysFreeString(Info.Name);
 				::SysFreeString(Info.Text);
 				return true;
@@ -602,7 +602,7 @@ bool CTSProcessor::GetDeviceFilterList(int Device, std::vector<String> *pList) c
 					hr = pDevice->GetFilterName(i, &bstrName);
 					if (FAILED(hr))
 						break;
-					pList->emplace_back(bstrName);
+					pList->emplace_back(bstrName != nullptr ? bstrName : L"");
 					::SysFreeString(bstrName);
 				}
 			}

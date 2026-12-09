@@ -184,7 +184,7 @@ STDMETHODIMP CPropertyBag::QueryInterface(REFIID riid, void **ppvObject)
 
 STDMETHODIMP CPropertyBag::Read(LPCOLESTR pszPropName, VARIANT *pVar, IErrorLog *pErrorLog)
 {
-	if (pszPropName == nullptr)
+	if (pszPropName == nullptr || pVar == nullptr)
 		return E_POINTER;
 
 	auto it = m_Properties.find(String(pszPropName));
