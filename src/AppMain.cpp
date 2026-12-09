@@ -204,6 +204,14 @@ CAppMain::CAppMain()
 
 CAppMain::~CAppMain()
 {
+	// EPGDatabase は CoreEngine より後に宣言されているので先に破棄される。
+	// EPGDatabaseFilter (CoreEngine のフィルタグラフが持つ) は破棄時に
+	// データベースからリスナーの登録を解除するため、EPGDatabase が
+	// 生きているうちにここで外しておく
+	LibISDB::EPGDatabaseFilter *pEPGDatabaseFilter = CoreEngine.GetFilter<LibISDB::EPGDatabaseFilter>();
+	if (pEPGDatabaseFilter != nullptr)
+		pEPGDatabaseFilter->SetEPGDatabase(nullptr);
+
 	if (m_hicoApp != nullptr) {
 		::DestroyIcon(m_hicoApp);
 		m_hicoApp = nullptr;
