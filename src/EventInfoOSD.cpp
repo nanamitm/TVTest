@@ -259,10 +259,10 @@ void CEventInfoOSD::Draw(Graphics::CCanvas &Canvas, const RECT &Rect) const
 	const int FontSize = std::clamp<int>(
 		(ContentRect.right - ContentRect.left) / m_Style.TextSizeRatio,
 		m_Style.TextSizeMin, m_Style.TextSizeMax);
-	LOGFONT lf = m_TitleFont;
-	lf.lfHeight = -FontSize;
-	lf.lfWidth = 0;
-	Graphics::CFont Font(lf);
+	LOGFONT lfTitle = m_TitleFont;
+	lfTitle.lfHeight = -FontSize;
+	lfTitle.lfWidth = 0;
+	Graphics::CFont Font(lfTitle);
 
 	const float OutlineWidth = static_cast<float>(m_Style.TextOutline.Value * FontSize) / 100.0f;
 
@@ -354,10 +354,10 @@ void CEventInfoOSD::Draw(Graphics::CCanvas &Canvas, const RECT &Rect) const
 		}
 
 		if (!Text.empty()) {
-			lf = m_Font;
+			LOGFONT lf = m_Font;
 			lf.lfHeight = -FontSize;
 			lf.lfWidth = 0;
-			if (!CompareLogFont(&lf, &m_Font))
+			if (!CompareLogFont(&lf, &lfTitle))
 				Font.Create(lf);
 
 			Brush.CreateSolidBrush(GraphicsColorFromThemeColor(m_ColorScheme.Text));

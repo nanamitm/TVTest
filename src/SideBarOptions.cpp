@@ -511,7 +511,7 @@ INT_PTR CSideBarOptions::DlgProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lPa
 			lvc.cx = rc.right;
 			lvc.iSubItem = 0;
 			ListView_InsertColumn(hwndList, 0, &lvc);
-			SetItemList(hwndList, &m_ItemList[0], static_cast<int>(m_ItemList.size()));
+			SetItemList(hwndList, m_ItemList.data(), static_cast<int>(m_ItemList.size()));
 
 			hwndList = ::GetDlgItem(hDlg, IDC_SIDEBAR_COMMANDLIST);
 			ListView_SetExtendedListViewStyle(

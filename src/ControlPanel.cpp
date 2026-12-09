@@ -375,9 +375,9 @@ void CControlPanel::Draw(HDC hdc, const RECT &PaintRect)
 		rc.bottom = PaintRect.bottom;
 		::FillRect(hdc, &rc, hbrMargin);
 	}
-	::SetBkMode(hdc, OldBkMode);
-	::SetTextColor(hdc, crOldTextColor);
-	SelectFont(hdc, hfontOld);
+	::SetBkMode(hdcOffscreen, OldBkMode);
+	::SetTextColor(hdcOffscreen, crOldTextColor);
+	SelectFont(hdcOffscreen, hfontOld);
 	::DeleteObject(hbrMargin);
 }
 

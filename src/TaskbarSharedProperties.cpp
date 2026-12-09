@@ -52,6 +52,7 @@ bool CTaskbarSharedProperties::Open(LPCTSTR pszName, const CRecentChannelList *p
 
 	m_pHeader = static_cast<SharedInfoHeader*>(m_SharedMemory.Map());
 	if (m_pHeader == nullptr) {
+		m_SharedMemory.Unlock();
 		m_SharedMemory.Close();
 		return false;
 	}
@@ -80,6 +81,7 @@ bool CTaskbarSharedProperties::Open(LPCTSTR pszName, const CRecentChannelList *p
 		}
 	} else {
 		if (!ValidateHeader(m_pHeader)) {
+			m_SharedMemory.Unlock();
 			Close();
 			return false;
 		}
@@ -93,8 +95,11 @@ bool CTaskbarSharedProperties::Open(LPCTSTR pszName, const CRecentChannelList *p
 
 void CTaskbarSharedProperties::Close()
 {
+	if (m_pHeader != nullptr) {
+		m_SharedMemory.Unmap(m_pHeader);
+		m_pHeader = nullptr;
+	}
 	m_SharedMemory.Close();
-	m_pHeader = nullptr;
 }
 
 

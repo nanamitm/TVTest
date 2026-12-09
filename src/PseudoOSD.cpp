@@ -582,8 +582,11 @@ void CPseudoOSD::UpdateLayeredWindow()
 	} else {
 		Graphics::CImage CanvasImage;
 
-		if (!CanvasImage.Create(Width, Height, 32))
+		if (!CanvasImage.Create(Width, Height, 32)) {
+			::DeleteDC(hdcSrc);
+			::ReleaseDC(m_hwnd, hdc);
 			return;
+		}
 		CanvasImage.Clear();
 
 		{
