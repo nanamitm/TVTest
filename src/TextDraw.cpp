@@ -38,6 +38,15 @@ const LPCWSTR CTextDraw::m_pszEndProhibitChars =
 	L"(（[［｢「『【〈《“#＃▽▼";
 
 
+CTextDraw::~CTextDraw()
+{
+	if (m_hfontOwned != nullptr) {
+		::DeleteObject(m_hfontOwned);
+		m_hfontOwned = nullptr;
+	}
+}
+
+
 bool CTextDraw::SetEngine(CTextDrawEngine *pEngine)
 {
 	if (pEngine != nullptr) {
@@ -64,6 +73,10 @@ void CTextDraw::End()
 {
 	if (m_pEngine != nullptr)
 		m_pEngine->EndDraw();
+	if (m_hfontOwned != nullptr) {
+		::DeleteObject(m_hfontOwned);
+		m_hfontOwned = nullptr;
+	}
 }
 
 
@@ -81,7 +94,12 @@ bool CTextDraw::SetFont(HFONT hfont)
 	if (m_pEngine == nullptr)
 		return false;
 
-	return m_pEngine->SetFont(hfont);
+	const bool fOK = m_pEngine->SetFont(hfont);
+	if (fOK && m_hfontOwned != nullptr) {
+		::DeleteObject(m_hfontOwned);
+		m_hfontOwned = nullptr;
+	}
+	return fOK;
 }
 
 
@@ -95,8 +113,13 @@ bool CTextDraw::SetFont(const LOGFONT &Font)
 		return false;
 
 	const bool fOK = m_pEngine->SetFont(hfont);
-
-	::DeleteObject(hfont);
+	if (fOK) {
+		if (m_hfontOwned != nullptr)
+			::DeleteObject(m_hfontOwned);
+		m_hfontOwned = hfont;
+	} else {
+		::DeleteObject(hfont);
+	}
 
 	return fOK;
 }
@@ -713,6 +736,7 @@ bool CTextDrawEngine_DirectWrite::OnWindowPosChanged()
 void CTextDrawEngine_DirectWrite::ClearFontCache()
 {
 	m_FontCache.clear();
+	m_pFont = nullptr;
 }
 
 
@@ -722,6 +746,8 @@ bool CTextDrawEngine_DirectWrite::SetMaxFontCache(std::size_t MaxCache)
 		return false;
 
 	while (m_FontCache.size() > MaxCache) {
+		if (m_FontCache.back().get() == m_pFont)
+			m_pFont = nullptr;
 		m_FontCache.pop_back();
 	}
 

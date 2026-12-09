@@ -824,13 +824,17 @@ bool GetAbsolutePath(LPCTSTR pszFilePath, LPTSTR pszAbsolutePath, int MaxLength)
 	if (pszFilePath == nullptr || pszFilePath[0] == _T('\0'))
 		return false;
 	if (::PathIsRelative(pszFilePath)) {
-		TCHAR szTemp[MAX_PATH];
+		TCHAR szTemp[MAX_PATH], szCanonical[MAX_PATH];
 		::GetModuleFileName(nullptr, szTemp, _countof(szTemp));
 		LPTSTR p = ::PathFindFileName(szTemp);
-		if ((p - szTemp) + ::lstrlen(pszFilePath) >= MaxLength)
+		if (static_cast<size_t>(p - szTemp) + ::lstrlen(pszFilePath) >= _countof(szTemp))
 			return false;
 		StringCopy(p, pszFilePath);
-		::PathCanonicalize(pszAbsolutePath, szTemp);
+		if (!::PathCanonicalize(szCanonical, szTemp))
+			return false;
+		if (::lstrlen(szCanonical) >= MaxLength)
+			return false;
+		StringCopy(pszAbsolutePath, szCanonical);
 	} else {
 		if (::lstrlen(pszFilePath) >= MaxLength)
 			return false;
@@ -1304,6 +1308,8 @@ CStaticStringFormatter::CStaticStringFormatter(LPTSTR pBuffer, size_t BufferLeng
 void CStaticStringFormatter::Clear()
 {
 	m_Length = 0;
+	if (m_BufferLength > 0)
+		m_pBuffer[0] = _T('\0');
 }
 
 void CStaticStringFormatter::Append(LPCTSTR pszString)

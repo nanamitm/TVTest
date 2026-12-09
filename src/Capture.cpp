@@ -98,7 +98,17 @@ bool CCaptureImage::SetClipboard(HWND hwnd)
 	const HGLOBAL hCopy = ::GlobalAlloc(GMEM_MOVEABLE | GMEM_SHARE, Size);
 	if (hCopy == nullptr)
 		return false;
-	std::memcpy(::GlobalLock(hCopy), ::GlobalLock(m_hData), Size);
+	void *pDst = ::GlobalLock(hCopy);
+	const void *pSrc = ::GlobalLock(m_hData);
+	if (pDst == nullptr || pSrc == nullptr) {
+		if (pSrc != nullptr)
+			::GlobalUnlock(m_hData);
+		if (pDst != nullptr)
+			::GlobalUnlock(hCopy);
+		::GlobalFree(hCopy);
+		return false;
+	}
+	std::memcpy(pDst, pSrc, Size);
 	::GlobalUnlock(hCopy);
 	::GlobalUnlock(m_hData);
 	if (!::OpenClipboard(hwnd)) {
@@ -108,6 +118,8 @@ bool CCaptureImage::SetClipboard(HWND hwnd)
 	::EmptyClipboard();
 	const bool fOK = ::SetClipboardData(CF_DIB, hCopy) != nullptr;
 	::CloseClipboard();
+	if (!fOK)
+		::GlobalFree(hCopy);
 	return fOK;
 }
 
@@ -268,10 +280,12 @@ LRESULT CCapturePreview::OnMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM l
 			::BeginPaint(hwnd, &ps);
 			GetClientRect(&rc);
 			if (m_Image && m_Image->LockData(&pbmi, &pBits)) {
-				int DstWidth = pbmi->bmiHeader.biWidth * rc.bottom / std::abs(pbmi->bmiHeader.biHeight);
+				const int SrcWidth = pbmi->bmiHeader.biWidth;
+				const int SrcHeight = std::abs(pbmi->bmiHeader.biHeight);
+				int DstWidth = SrcHeight > 0 ? SrcWidth * rc.bottom / SrcHeight : 0;
 				if (DstWidth > rc.right)
 					DstWidth = rc.right;
-				int DstHeight = pbmi->bmiHeader.biHeight * rc.right / pbmi->bmiHeader.biWidth;
+				int DstHeight = SrcWidth > 0 ? SrcHeight * rc.right / SrcWidth : 0;
 				if (DstHeight > rc.bottom)
 					DstHeight = rc.bottom;
 				const int DstX = (rc.right - DstWidth) / 2;
@@ -279,7 +293,7 @@ LRESULT CCapturePreview::OnMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM l
 				if (DstWidth > 0 && DstHeight > 0) {
 					const int OldStretchBltMode = ::SetStretchBltMode(ps.hdc, STRETCH_HALFTONE);
 					::StretchDIBits(ps.hdc, DstX, DstY, DstWidth, DstHeight,
-									0, 0, pbmi->bmiHeader.biWidth, pbmi->bmiHeader.biHeight,
+									0, 0, SrcWidth, SrcHeight,
 									pBits, pbmi, DIB_RGB_COLORS, SRCCOPY);
 					::SetStretchBltMode(ps.hdc, OldStretchBltMode);
 				}

@@ -520,7 +520,7 @@ bool CRegExpEngine_Bregonig::Match(LPCTSTR pText, size_t Length, CRegExp::TextRa
 	String MapText;
 
 	if (NeedMap()) {
-		MapText = pText;
+		MapText.assign(pText, Length);
 		MapTargetString(MapText);
 		pSrcText = MapText.c_str();
 	}

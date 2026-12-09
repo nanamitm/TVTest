@@ -98,6 +98,9 @@ HGLOBAL CropImage(const BITMAPINFO *pbmi, const void *pBits, const RECT *pRect, 
 	const BITMAPINFOHEADER &bmih = pbmi->bmiHeader;
 
 	if (bmih.biSize < sizeof(BITMAPINFOHEADER)
+			|| bmih.biWidth <= 0
+			|| bmih.biHeight == 0
+			|| bmih.biHeight == INT_MIN
 			|| (bmih.biBitCount != 24 && bmih.biBitCount != 32)
 			|| bmih.biCompression != BI_RGB)
 		return nullptr;
@@ -113,7 +116,8 @@ HGLOBAL CropImage(const BITMAPINFO *pbmi, const void *pBits, const RECT *pRect, 
 	const int DstHeight = pRect->bottom - pRect->top;
 	const std::size_t DstRowBytes = DIB_ROW_BYTES(DstWidth, BitsPerPixel);
 
-	HGLOBAL hGlobal = ::GlobalAlloc(GMEM_MOVEABLE, sizeof(BITMAPINFOHEADER) + DstRowBytes * DstHeight);
+	HGLOBAL hGlobal = ::GlobalAlloc(
+		GMEM_MOVEABLE | GMEM_ZEROINIT, sizeof(BITMAPINFOHEADER) + DstRowBytes * DstHeight);
 	if (hGlobal == nullptr)
 		return nullptr;
 	BITMAPINFOHEADER *pbmihDst = static_cast<BITMAPINFOHEADER*>(::GlobalLock(hGlobal));
@@ -127,6 +131,7 @@ HGLOBAL CropImage(const BITMAPINFO *pbmi, const void *pBits, const RECT *pRect, 
 	pbmihDst->biWidth = DstWidth;
 	pbmihDst->biHeight = bmih.biHeight > 0 ? DstHeight : -DstHeight;
 	pbmihDst->biBitCount = BitsPerPixel;
+	pbmihDst->biSizeImage = 0;
 
 	const std::size_t SrcRowBytes = DIB_ROW_BYTES(bmih.biWidth, bmih.biBitCount);
 	const BYTE *pSrc = static_cast<const BYTE*>(pBits) +

@@ -451,8 +451,12 @@ Decode:
 	for (int i = ImageHeader.InterlaceMethod; i < 8; i++) {
 		InterlacedImage[i].Width = (ImageHeader.Width + Adam7[i][0][0] - Adam7[i][0][1] - 1) / Adam7[i][0][0];
 		InterlacedImage[i].Height = (ImageHeader.Height + Adam7[i][1][0] - Adam7[i][1][1] - 1) / Adam7[i][1][0];
-		InterlacedImage[i].BytesPerLine = (InterlacedImage[i].Width * ImageHeader.BitDepth * PlanesPerPixel + 7) / 8 + 1;
-		ImageDataSize += InterlacedImage[i].BytesPerLine * InterlacedImage[i].Height;
+		if (InterlacedImage[i].Width > 0 && InterlacedImage[i].Height > 0) {
+			InterlacedImage[i].BytesPerLine = (InterlacedImage[i].Width * ImageHeader.BitDepth * PlanesPerPixel + 7) / 8 + 1;
+			ImageDataSize += InterlacedImage[i].BytesPerLine * InterlacedImage[i].Height;
+		} else {
+			InterlacedImage[i].BytesPerLine = 0;
+		}
 		if (i == 0)
 			break;
 	}
@@ -498,6 +502,11 @@ Decode:
 	const int PixelBytes = (ImageHeader.BitDepth * PlanesPerPixel + 7) / 8;
 
 	for (int i = ImageHeader.InterlaceMethod; i < 8; i++) {
+		if (InterlacedImage[i].Width == 0 || InterlacedImage[i].Height == 0) {
+			if (i == 0)
+				break;
+			continue;
+		}
 		for (int y = 0; y < InterlacedImage[i].Height; y++) {
 			const int FilterType = *q++;
 			BYTE *r = q;

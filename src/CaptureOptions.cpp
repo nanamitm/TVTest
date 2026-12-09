@@ -71,7 +71,7 @@ CCaptureVariableStringMap::CCaptureVariableStringMap(
 
 	if (pImage->GetBitmapInfoHeader(&bmih)) {
 		m_ImageWidth = bmih.biWidth;
-		m_ImageHeight = bmih.biHeight;
+		m_ImageHeight = std::abs(bmih.biHeight);
 	} else {
 		m_ImageWidth = 0;
 		m_ImageHeight = 0;

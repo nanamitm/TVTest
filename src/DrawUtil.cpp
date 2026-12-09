@@ -782,7 +782,7 @@ bool GetDefaultUIFont(LOGFONT *pFont)
 	}
 
 	// 通常ここには到達しないはずだが一応フォールバックを用意
-	return ::GetObject(::GetStockObject(DEFAULT_GUI_FONT), sizeof(LOGFONT), pFont) != sizeof(LOGFONT);
+	return ::GetObject(::GetStockObject(DEFAULT_GUI_FONT), sizeof(LOGFONT), pFont) == sizeof(LOGFONT);
 }
 
 
@@ -795,8 +795,10 @@ bool IsFontAvailable(const LOGFONT &Font, HDC hdc)
 	HDC hdcMem = nullptr;
 	if (hdc == nullptr) {
 		hdcMem = ::CreateCompatibleDC(nullptr);
-		if (hdcMem == nullptr)
+		if (hdcMem == nullptr) {
+			::DeleteObject(hfont);
 			return false;
+		}
 		hdc = hdcMem;
 	}
 	const HFONT hfontOld = SelectFont(hdc, hfont);
@@ -805,6 +807,7 @@ bool IsFontAvailable(const LOGFONT &Font, HDC hdc)
 		::GetTextFace(hdc, _countof(szFaceName), szFaceName) > 0
 		&& ::lstrcmpi(szFaceName, Font.lfFaceName) == 0;
 	::SelectObject(hdc, hfontOld);
+	::DeleteObject(hfont);
 	if (hdcMem != nullptr)
 		::DeleteDC(hdcMem);
 
