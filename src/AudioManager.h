@@ -46,13 +46,13 @@ namespace TVTest
 
 		struct AudioInfo
 		{
-			IDType ID;
-			BYTE ComponentTag;
-			BYTE ComponentType;
-			DualMonoMode DualMono;
-			bool fMultiLingual;
-			DWORD Language;
-			DWORD Language2;
+			IDType ID = ID_INVALID;
+			BYTE ComponentTag = LibISDB::COMPONENT_TAG_INVALID;
+			BYTE ComponentType = 0;
+			DualMonoMode DualMono = DualMonoMode::Invalid;
+			bool fMultiLingual = false;
+			DWORD Language = 0;
+			DWORD Language2 = 0;
 			String Text;
 
 			bool operator==(const AudioInfo &Op) const noexcept = default;
