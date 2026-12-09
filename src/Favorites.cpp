@@ -833,12 +833,12 @@ bool CFavoritesMenu::Create(
 	} else {
 		m_LastCommand = Command;
 
-		::AppendMenu(hmenu, MF_STRING | MF_GRAYED, 0, TEXT("なし"));
-		::AppendMenu(hmenu, MF_SEPARATOR, 0, nullptr);
+		::AppendMenu(m_hmenu, MF_STRING | MF_GRAYED, 0, TEXT("なし"));
+		::AppendMenu(m_hmenu, MF_SEPARATOR, 0, nullptr);
 		::LoadString(hinstRes, IDS_MENU_ADDTOFAVORITES, szText, lengthof(szText));
-		::AppendMenu(hmenu, MF_STRING | MF_ENABLED, CM_ADDTOFAVORITES, szText);
+		::AppendMenu(m_hmenu, MF_STRING | MF_ENABLED, CM_ADDTOFAVORITES, szText);
 		::LoadString(hinstRes, IDS_MENU_ORGANIZEFAVORITES, szText, lengthof(szText));
-		::AppendMenu(hmenu, MF_STRING | MF_ENABLED, CM_ORGANIZEFAVORITES, szText);
+		::AppendMenu(m_hmenu, MF_STRING | MF_ENABLED, CM_ORGANIZEFAVORITES, szText);
 	}
 
 	::SelectObject(hdc, hfontOld);
@@ -1410,14 +1410,38 @@ INT_PTR COrganizeFavoritesDialog::DlgProc(HWND hDlg, UINT uMsg, WPARAM wParam, L
 		}
 		return TRUE;
 
+	case WM_CAPTURECHANGED:
+	case WM_CANCELMODE:
+		if (m_fItemDragging) {
+			const HWND hwndTree = ::GetDlgItem(hDlg, IDC_FAVORITES_FOLDERTREE);
+
+			ImageList_DragLeave(nullptr);
+			ImageList_EndDrag();
+			if (m_himlDrag != nullptr) {
+				ImageList_Destroy(m_himlDrag);
+				m_himlDrag = nullptr;
+			}
+			if (::GetCapture() == hDlg)
+				::ReleaseCapture();
+			m_fItemDragging = false;
+			if (m_hDropTargetItem != nullptr) {
+				TreeView_SelectDropTarget(hwndTree, nullptr);
+				TreeView_SetInsertMark(hwndTree, nullptr, FALSE);
+				m_hDropTargetItem = nullptr;
+			}
+		}
+		return TRUE;
+
 	case WM_LBUTTONUP:
 		if (m_fItemDragging) {
 			const HWND hwndTree = ::GetDlgItem(hDlg, IDC_FAVORITES_FOLDERTREE);
 
 			ImageList_DragLeave(nullptr);
 			ImageList_EndDrag();
-			ImageList_Destroy(m_himlDrag);
-			m_himlDrag = nullptr;
+			if (m_himlDrag != nullptr) {
+				ImageList_Destroy(m_himlDrag);
+				m_himlDrag = nullptr;
+			}
 			::ReleaseCapture();
 			m_fItemDragging = false;
 			if (m_hDropTargetItem != nullptr) {
@@ -1651,6 +1675,15 @@ INT_PTR COrganizeFavoritesDialog::DlgProc(HWND hDlg, UINT uMsg, WPARAM wParam, L
 
 	case WM_DESTROY:
 		{
+			if (m_fItemDragging) {
+				ImageList_DragLeave(nullptr);
+				ImageList_EndDrag();
+				m_fItemDragging = false;
+			}
+			if (m_himlDrag != nullptr) {
+				ImageList_Destroy(m_himlDrag);
+				m_himlDrag = nullptr;
+			}
 			const HWND hwndTree = ::GetDlgItem(hDlg, IDC_FAVORITES_FOLDERTREE);
 			TreeView_DeleteAllItems(hwndTree);
 			const HIMAGELIST himl = TreeView_SetImageList(hwndTree, nullptr, TVSIL_NORMAL);

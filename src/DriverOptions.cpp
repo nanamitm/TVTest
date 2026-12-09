@@ -893,9 +893,12 @@ INT_PTR CDriverOptions::DlgProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lPar
 	case WM_NOTIFY:
 		switch (reinterpret_cast<LPNMHDR>(lParam)->code) {
 		case PSN_APPLY:
-			m_SettingList = m_CurSettingList;
-			GetAppClass().Core.ApplyBonDriverOptions();
-			m_fChanged = true;
+			if (m_pDriverManager != nullptr
+					&& m_pDriverManager->NumDrivers() > 0) {
+				m_SettingList = m_CurSettingList;
+				GetAppClass().Core.ApplyBonDriverOptions();
+				m_fChanged = true;
+			}
 			break;
 		}
 		break;

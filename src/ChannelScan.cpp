@@ -1303,6 +1303,14 @@ INT_PTR CChannelScan::ScanDlgProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lP
 			m_fCancelled = false;
 			m_hCancelEvent = ::CreateEvent(nullptr, FALSE, FALSE, nullptr);
 			m_hScanThread = reinterpret_cast<HANDLE>(::_beginthreadex(nullptr, 0, ScanProc, this, 0, nullptr));
+			if (m_hScanThread == nullptr) {
+				if (m_hCancelEvent != nullptr) {
+					::CloseHandle(m_hCancelEvent);
+					m_hCancelEvent = nullptr;
+				}
+				::EndDialog(hDlg, IDCANCEL);
+				return TRUE;
+			}
 			m_fScaned = true;
 
 			::SetTimer(hDlg, TIMER_ID_STATISTICS, 1000, nullptr);
@@ -1343,7 +1351,7 @@ INT_PTR CChannelScan::ScanDlgProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lP
 			if (!m_BonDriverChannelList.empty()) {
 				const int ChannelCount = static_cast<int>(m_BonDriverChannelList.size());
 				const int CellWidth = (pdis->rcItem.right - pdis->rcItem.left - 5) / ChannelCount;
-				const float SignalScale = std::max(m_MaxSignalLevel, 30.0f);
+				const float SignalScale = std::max(m_MaxSignalLevel.load(std::memory_order_relaxed), 30.0f);
 				RECT rcGraph;
 				rcGraph.left = ((pdis->rcItem.right - pdis->rcItem.left) - ChannelCount * CellWidth) / 2;
 				rcGraph.right = rcGraph.left + ChannelCount * CellWidth;
@@ -1759,8 +1767,8 @@ float CChannelScan::GetSignalLevel()
 		GetAppClass().CoreEngine.GetFilter<LibISDB::BonDriverSourceFilter>();
 
 	const float SignalLevel = pSource->GetSignalLevel();
-	if (SignalLevel > m_MaxSignalLevel)
-		m_MaxSignalLevel = SignalLevel;
+	if (SignalLevel > m_MaxSignalLevel.load(std::memory_order_relaxed))
+		m_MaxSignalLevel.store(SignalLevel, std::memory_order_relaxed);
 	if (SignalLevel > m_ChannelMaxSignalLevel)
 		m_ChannelMaxSignalLevel = SignalLevel;
 
