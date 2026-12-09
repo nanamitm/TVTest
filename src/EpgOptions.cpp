@@ -58,7 +58,12 @@ CEpgOptions::~CEpgOptions()
 
 void CEpgOptions::Finalize()
 {
-	m_EpgFileLoader.reset();
+	std::shared_ptr<CEpgFileLoader> Loader;
+	{
+		std::lock_guard<std::mutex> Lock(m_LoaderLock);
+		Loader = std::move(m_EpgFileLoader);
+	}
+	Loader.reset();
 	m_EpgDataStore.Close();
 	m_EpgDataLoader.reset();
 }
@@ -192,14 +197,19 @@ bool CEpgOptions::LoadEpgFile(
 	// 前回の読み込みが終わってからローダーを作り直す
 	// (読み込み中に作り直すと、スレッドが使っている CEpgDataLoader を解放したり、
 	//  CEpgFileLoader のデストラクタがスレッドを強制終了したりする)
-	if (m_EpgFileLoader) {
-		if (m_EpgFileLoader->IsLoading()) {
+	std::shared_ptr<CEpgFileLoader> PrevLoader;
+	{
+		std::lock_guard<std::mutex> Lock(m_LoaderLock);
+		PrevLoader = std::move(m_EpgFileLoader);
+	}
+	if (PrevLoader) {
+		if (PrevLoader->IsLoading()) {
 			// EDCB のデータはこれから読み直すので、前回の分は途中で切り上げてよい
 			if (fLoadEdcbData)
-				m_EpgFileLoader->AbortEdcbDataLoading();
-			m_EpgFileLoader->WaitLoading();
+				PrevLoader->AbortEdcbDataLoading();
+			PrevLoader->WaitLoading();
 		}
-		m_EpgFileLoader.reset();
+		PrevLoader.reset();
 	}
 
 	if (fLoadEdcbData) {
@@ -207,14 +217,18 @@ bool CEpgOptions::LoadEpgFile(
 		pEdcbDataLoader = m_EpgDataLoader.get();
 	}
 
-	m_EpgFileLoader = std::make_unique<CEpgFileLoader>();
-	if (!m_EpgFileLoader->StartLoading(
+	auto Loader = std::make_shared<CEpgFileLoader>();
+	if (!Loader->StartLoading(
 				pEPGDatabase,
 				pEpgDataStore, EpgDataPath,
 				pEdcbDataLoader, EdcbDataFolder,
 				pEventHandler)) {
-		m_EpgFileLoader.reset();
 		return false;
+	}
+
+	{
+		std::lock_guard<std::mutex> Lock(m_LoaderLock);
+		m_EpgFileLoader = std::move(Loader);
 	}
 
 	return true;
@@ -223,22 +237,34 @@ bool CEpgOptions::LoadEpgFile(
 
 bool CEpgOptions::IsEpgFileLoading() const
 {
-	return m_EpgFileLoader
-		&& m_EpgFileLoader->IsLoading();
+	std::shared_ptr<CEpgFileLoader> Loader;
+	{
+		std::lock_guard<std::mutex> Lock(m_LoaderLock);
+		Loader = m_EpgFileLoader;
+	}
+	return Loader && Loader->IsLoading();
 }
 
 
 bool CEpgOptions::IsEpgDataLoading() const
 {
-	return m_EpgFileLoader
-		&& m_EpgFileLoader->IsEpgDataLoading();
+	std::shared_ptr<CEpgFileLoader> Loader;
+	{
+		std::lock_guard<std::mutex> Lock(m_LoaderLock);
+		Loader = m_EpgFileLoader;
+	}
+	return Loader && Loader->IsEpgDataLoading();
 }
 
 
-bool CEpgOptions::WaitEpgFileLoad(DWORD Timeout)
+bool CEpgOptions::WaitEpgFileLoad(DWORD Timeout, HANDLE hAbortEvent)
 {
-	return !m_EpgFileLoader
-		|| m_EpgFileLoader->WaitLoading(Timeout);
+	std::shared_ptr<CEpgFileLoader> Loader;
+	{
+		std::lock_guard<std::mutex> Lock(m_LoaderLock);
+		Loader = m_EpgFileLoader;
+	}
+	return !Loader || Loader->WaitLoading(Timeout, hAbortEvent);
 }
 
 
@@ -619,6 +645,11 @@ CEpgOptions::CEpgFileLoader::~CEpgFileLoader()
 		::CloseHandle(m_hAbortEvent);
 		m_hAbortEvent = nullptr;
 	}
+
+	if (m_pEpgDataStore != nullptr) {
+		m_pEpgDataStore->SetEventHandler(nullptr);
+		m_pEpgDataStore = nullptr;
+	}
 }
 
 
@@ -650,12 +681,12 @@ bool CEpgOptions::CEpgFileLoader::StartLoading(
 
 	m_hAbortEvent = ::CreateEvent(nullptr, TRUE, FALSE, nullptr);
 
+	m_State = STATE_THREAD_START;
 	m_hThread = reinterpret_cast<HANDLE>(::_beginthreadex(nullptr, 0, LoadThread, this, 0, nullptr));
 	if (m_hThread == nullptr) {
 		m_State = STATE_ERROR;
 		return false;
 	}
-	m_State = STATE_THREAD_START;
 
 	return true;
 }
@@ -680,11 +711,18 @@ bool CEpgOptions::CEpgFileLoader::IsEpgDataLoading()
 }
 
 
-bool CEpgOptions::CEpgFileLoader::WaitLoading(DWORD Timeout)
+bool CEpgOptions::CEpgFileLoader::WaitLoading(DWORD Timeout, HANDLE hAbortEvent)
 {
 	if (m_hThread != nullptr) {
-		if (::WaitForSingleObject(m_hThread, Timeout) == WAIT_TIMEOUT)
-			return false;
+		if (hAbortEvent != nullptr) {
+			const HANDLE Handles[2] = { m_hThread, hAbortEvent };
+			const DWORD Result = ::WaitForMultipleObjects(2, Handles, FALSE, Timeout);
+			if (Result != WAIT_OBJECT_0)
+				return false;
+		} else {
+			if (::WaitForSingleObject(m_hThread, Timeout) == WAIT_TIMEOUT)
+				return false;
+		}
 	}
 	return true;
 }
@@ -739,6 +777,7 @@ void CEpgOptions::CEpgFileLoader::LoadMain()
 		if (m_pEpgDataStore->Open(m_pEPGDatabase, m_EpgDataPath.c_str(), CEpgDataStore::OpenFlag::LoadBackground)) {
 			m_pEpgDataStore->SetEventHandler(this);
 			m_pEpgDataStore->Load();
+			m_pEpgDataStore->SetEventHandler(nullptr);
 		}
 	}
 
