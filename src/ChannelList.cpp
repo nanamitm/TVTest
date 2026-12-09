@@ -1046,7 +1046,7 @@ bool CTuningSpaceList::LoadFromFile(LPCTSTR pszFileName)
 #endif
 	}
 
-	m_AllChannelList.Clear();
+	Clear();
 
 	do {
 		TCHAR szName[MAX_CHANNEL_NAME];
@@ -1069,10 +1069,9 @@ bool CTuningSpaceList::LoadFromFile(LPCTSTR pszFileName)
 								Length++;
 							if (Length > 0) {
 								StringCopy(szName, p, std::min<size_t>(Length + 1, lengthof(szName)));
-								if (static_cast<int>(m_TuningSpaceList.size()) <= Space) {
+								if (static_cast<int>(m_TuningSpaceList.size()) <= Space)
 									Reserve(Space + 1);
-									m_TuningSpaceList[Space]->SetName(szName);
-								}
+								m_TuningSpaceList[Space]->SetName(szName);
 								p += Length;
 								if (*p == _T('\0'))
 									break;

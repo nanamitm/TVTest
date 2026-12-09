@@ -25,6 +25,7 @@
 #include "CoreEngine.h"
 #include "ChannelList.h"
 #include "Options.h"
+#include <atomic>
 
 
 namespace TVTest
@@ -138,7 +139,7 @@ namespace TVTest
 		int m_SortColumn = -1;
 		bool m_fSortDescending = false;
 		bool m_fChanging = false;
-		float m_MaxSignalLevel = 0.0f;
+		std::atomic<float> m_MaxSignalLevel{0.0f};
 		float m_ChannelMaxSignalLevel = 0.0f;
 		DWORD m_MaxBitRate = 0;
 		std::vector<float> m_ChannelSignalLevel;
