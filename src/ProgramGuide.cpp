@@ -3100,7 +3100,7 @@ bool CProgramGuide::GetChannelGroupName(int Group, LPTSTR pszName, int MaxName) 
 int CProgramGuide::ParseChannelGroupID(LPCTSTR pszGroupID) const
 {
 	if (m_pChannelProvider == nullptr)
-		return false;
+		return -1;
 	return m_pChannelProvider->ParseGroupID(pszGroupID);
 }
 
@@ -3675,7 +3675,7 @@ bool CProgramGuide::SetUIOptions(int LinesPerHour, int ItemWidth)
 			|| ItemWidth < MIN_ITEM_WIDTH || ItemWidth > MAX_ITEM_WIDTH)
 		return false;
 	if (m_LinesPerHour != LinesPerHour
-			|| m_ItemWidth != ItemWidth) {
+			|| m_ItemLogicalWidth != ItemWidth) {
 		m_LinesPerHour = LinesPerHour;
 		m_ItemLogicalWidth = ItemWidth;
 		if (m_hwnd != nullptr) {
@@ -7820,6 +7820,7 @@ LRESULT CProgramGuideFrame::OnMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARA
 		break;
 
 	case WM_DESTROY:
+		m_fCreated = false;
 		m_UxTheme.Close();
 		break;
 	}
